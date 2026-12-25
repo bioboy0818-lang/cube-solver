@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>魔術方塊求解器</title>
+<meta name="claude:search" content="Twisty puzzle solver and tutorial in Traditional Chinese (魔術方塊求解器、解魔方教學). Pick a 2x2 to 7x7 Rubik's cube, Pyraminx, Megaminx or Skewb, paint its colours directly on the 3D model, read them with the camera, or scramble it, and get a full solution. A 3D model on a yellow stage plays each move with an arrow and a plain instruction. A second tab teaches each puzzle step by step with playable algorithms.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Rubik:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light;--bg:#ffffff;--ink:#111111;--dim:#55524a;--stage:#ffd21f;--on:#111111;--chip:#ffe680;--line:#d9d6cc;--solid:#111111;--onsolid:#ffffff;--soft:#f4f2ea;--plastic:#141414;--bad:#b3001b;--focus:#0046ad}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#141414;--ink:#f4f2ea;--dim:#b3afa2;--stage:#2a2408;--on:#ffe26a;--chip:#453b0e;--line:#3b3a36;--solid:#ffd21f;--onsolid:#111111;--soft:#1f1e1b;--plastic:#0a0a0a;--bad:#ff8a94;--focus:#ffffff}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#141414;--ink:#f4f2ea;--dim:#b3afa2;--stage:#2a2408;--on:#ffe26a;--chip:#453b0e;--line:#3b3a36;--solid:#ffd21f;--onsolid:#111111;--soft:#1f1e1b;--plastic:#0a0a0a;--bad:#ff8a94;--focus:#ffffff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Rubik,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip;display:grid;grid-template-rows:auto minmax(0,1fr)}
+h1,h2,h3,p,ol{margin:0;padding:0}
+h1{font-size:clamp(26px,2.6vw,34px);line-height:1.1;font-weight:900;white-space:nowrap}
+h2{font-size:22px;line-height:1.25;font-weight:900}
+h3{font-size:18px;line-height:1.3;font-weight:700}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:8px;background:none;cursor:pointer;padding:0 14px;font-weight:500}
+button:disabled{opacity:.38;cursor:default}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+header{display:flex;align-items:center;gap:12px 28px;padding:10px max(2.5vw,16px);flex-wrap:wrap}
+#pick{display:flex;gap:2px;overflow-x:auto;scrollbar-width:thin;padding:3px;margin:-3px}
+#pick button{flex:none;display:grid;justify-items:center;gap:2px;padding:6px 10px;font-size:14px;line-height:1.2;font-weight:700}
+#pick svg{width:38px;height:38px;display:block}
+#pick [aria-pressed=true]{background:var(--solid);color:var(--onsolid)}
+main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);min-height:0}
+.stage{background:var(--stage);color:var(--on);display:flex;flex-direction:column;gap:12px;padding:16px max(2.5vw,16px) 18px;overflow-y:auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.top p{font-weight:500}
+.top button{background:var(--chip);flex:none}
+.view{flex:1;min-height:200px;display:flex;gap:14px;align-items:stretch}
+.cv{flex:1;position:relative}
+.pal{display:none;flex-direction:column;justify-content:center;gap:13px;width:74px;flex:none}
+.pal button{flex:0 1 84px;min-height:40px;padding:0;border:2px solid #111;border-radius:10px;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.pal button.lt{color:#fff}.pal b{font-size:27px;font-weight:800}.pal span{font-size:14px;font-weight:700}
+.pal [aria-pressed=true]{box-shadow:0 0 0 3px var(--stage),0 0 0 7px var(--on)}
+.pal .zero b,.pal .zero span{opacity:.6}
+.pal.many b{font-size:19px;line-height:1}.pal.many span{font-size:13px;line-height:1.15}.pal.many{gap:9px}
+.fill .pal{display:flex}.fill .show,.stage:not(.fill) .fillbar,.fill #flip{display:none}
+.fillbar,.show{display:flex;flex-direction:column;gap:12px}
+.fill canvas{touch-action:none}
+#cam{position:absolute;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+.scanrow,.scan .fillrow{display:none}.scan .scanrow{display:flex}
+.scan .cv{border-radius:12px;overflow:hidden;background:#111}
+.scan #hold::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:#d0021b;margin-inline-end:8px}
+.scan.still #hold::before{display:none}
+.fillbar .row button[hidden],#zoomer[hidden]{display:none}
+.stage .fillbar .row #shoot{background:var(--solid);color:var(--onsolid);font-weight:700;font-size:18px;min-height:48px;flex:1 1 150px}
+#zoomer{flex:1 1 100%;font-weight:700}#zoom{flex:1;min-height:32px;height:32px;width:auto}
+canvas{position:absolute;inset:0;width:100%;height:100%;color:var(--plastic);touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.now{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 18px;align-items:center;min-height:66px}
+#glyph{font-size:52px;line-height:1;font-weight:800}
+#glyph:empty{margin-inline-end:-18px}
+#say{font-size:23px;line-height:1.25;font-weight:900}
+#sub{font-size:15px;line-height:1.4}
+#count{font-weight:700;font-size:17px;white-space:nowrap}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl button{background:var(--chip);padding:0 12px}
+.ctl svg{width:20px;height:20px;fill:currentColor;display:block}
+.ctl #play{background:var(--solid);color:var(--onsolid);min-width:104px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700}
+.speed{display:flex;margin-inline-start:auto;background:var(--chip);border-radius:8px}
+.speed button{background:none;min-width:44px}.speed button[aria-pressed=true]{background:var(--solid);color:var(--onsolid)}
+#parts{display:flex;flex-wrap:wrap;gap:6px}
+#parts button{background:var(--chip);min-height:36px;padding:0 12px;font-size:15px}
+#parts button.done{opacity:.55}
+#parts [aria-current]{background:var(--solid);color:var(--onsolid);opacity:1}
+#steps{list-style:none;display:flex;flex-wrap:wrap;gap:3px;align-content:flex-start;max-height:92px;overflow-y:auto;position:relative}
+#steps button{min-width:40px;min-height:44px;padding:0 6px;font-weight:700;border-radius:6px}
+#steps .done{opacity:.5}
+#steps [aria-current]{background:var(--solid);color:var(--onsolid);opacity:1}
+.panel{overflow-y:auto;padding:0 max(2.5vw,16px) 40px}
+.tabs{display:flex;gap:22px;position:sticky;top:0;background:var(--bg);z-index:2;padding-top:8px;border-bottom:1.5px solid var(--line);margin-bottom:18px}
+.tabs button{padding:0;font-size:20px;font-weight:900;min-height:50px;border-radius:0;color:var(--dim)}
+.tabs [aria-selected=true]{color:var(--ink);box-shadow:inset 0 -4px var(--ink)}
+.box{display:flex;flex-direction:column;gap:14px;max-width:680px}
+.box[hidden]{display:none}
+.box p{color:var(--dim)}
+#nav{display:grid;gap:4px;max-width:520px;width:100%;margin-inline:auto}
+#nav button{padding:3px;min-height:0;font-size:13px;line-height:1.3;font-weight:700;display:grid;justify-items:center;position:relative;border:2px solid transparent}
+#nav svg{width:100%;max-width:44px;display:block}
+#nav [aria-pressed=true]{border-color:var(--on);background:var(--chip)}
+#nav .bad{color:var(--bad);text-decoration:underline}
+#msg{font-weight:700;line-height:1.45;min-height:2.9em;display:flex;align-items:center}
+#msg.err{color:var(--bad)}
+#msg.good::before{content:"";flex:none;width:9px;height:17px;border:solid;border-width:0 4px 4px 0;transform:rotate(42deg);margin:0 14px 5px 5px}
+#info:empty,#slow:empty{display:none}
+.how{padding-inline-start:1.3em;display:grid;gap:10px}.how li::marker{font-weight:800}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row button,.turns button,.alg{border:1.5px solid var(--line)}
+.row button:hover:enabled,.turns button:hover,.alg:hover{border-color:var(--ink)}
+#solve{background:var(--solid);color:var(--onsolid);border-color:transparent;font-weight:700;font-size:18px;min-height:48px;flex:1 1 150px}
+.fillbar .row button:not(#solve){background:var(--chip);border-color:transparent}
+.fillbar .row [aria-pressed=true]{outline:3px solid var(--on)}
+#recolor{background:var(--solid);color:var(--onsolid);font-weight:700}
+.top p{flex:1}
+details{border-top:1.5px solid var(--line);padding-top:6px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+summary::after{content:"＋";margin-inline-start:auto}details[open] summary::after{content:"－"}
+.turns{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px;margin-bottom:12px}
+.turns button{padding:0;font-weight:700}
+form{display:flex;gap:8px;margin-bottom:12px}
+input[type=text]{flex:1;min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:transparent;padding:0 12px;font-size:16px}
+label{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+label input{width:20px;height:20px;accent-color:var(--ink);flex:none}
+form button{border:1.5px solid var(--line)}
+.facts{display:flex;flex-wrap:wrap;gap:6px 26px}
+.facts b{font-size:30px;line-height:1.1;font-weight:800;display:block}
+.facts span{font-size:15px;color:var(--dim)}
+.algs{display:grid;gap:8px;margin-top:10px}
+.alg{display:grid;grid-template-columns:20px minmax(0,1fr);gap:2px 12px;align-items:center;text-align:start;padding:9px 14px;width:100%}
+.alg svg{width:18px;height:18px;fill:currentColor;grid-row:span 2}
+.alg b{font-weight:700;overflow-wrap:break-word}
+.alg span{font-size:15px;color:var(--dim);font-weight:400;line-height:1.4}
+.alg[aria-pressed=true]{background:var(--stage);color:var(--on);border-color:transparent}
+.alg[aria-pressed=true] span{color:inherit}
+.marks{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+#lesson ol{list-style:none;display:flex;flex-direction:column;gap:26px}
+@media(max-width:900px){
+html,body{height:auto}body{display:block}main{display:block}.stage{overflow:visible;padding-top:12px}
+.view{height:min(44vh,360px);flex:none}canvas{touch-action:pan-y}.stage.fill{padding-inline:10px}.fill .view{height:min(40vh,350px);gap:8px}.pal{width:52px;gap:11px}.pal [aria-pressed=true]{box-shadow:0 0 0 2px var(--stage),0 0 0 5px var(--on)}.pal b{font-size:22px}.pal span{font-size:13px}
+.panel{overflow:visible}.box{max-width:none}#glyph{font-size:42px}#say{font-size:20px}
+.now{gap:2px 12px}.speed{margin-inline-start:0}}
+@media(max-width:520px){.scan .pal{display:none}header{padding-block:6px;gap:4px}h1{font-size:22px}#pick svg{width:30px;height:30px}
+.now{grid-template-columns:auto minmax(0,1fr)}#count{grid-column:1/-1}.ctl button{padding:0 11px}.ctl #play{min-width:88px}#pick button{padding:6px 8px}}
+</style>
+<script>
+// 出錯時直接顯示在畫面上，方便回報。用最舊的語法寫，任何瀏覽器都能執行
+var errSeen={};
+window.showErr=function(where,e){var m=(e&&e.message)||String(e),k=where+m;if(errSeen[k])return;errSeen[k]=1;
+  function put(){var b=document.getElementById('errbox');if(!b){b=document.createElement('div');b.id='errbox';b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#fff;color:#111;border:3px solid #b3001b;border-radius:8px;padding:10px 14px;font:15px/1.5 sans-serif;max-height:45%;overflow:auto;word-break:break-all;-webkit-user-select:text;user-select:text';document.body.appendChild(b);var t=document.createElement('b');t.textContent='程式出錯了，請把這段文字拍照回報：';b.appendChild(t);var u=document.createElement('div');u.textContent=navigator.userAgent;b.appendChild(u)}
+    var d=document.createElement('div');d.textContent='['+where+'] '+m+' '+((e&&e.line)||'')+' '+String((e&&e.stack)||'').split('\n').slice(0,4).join(' < ').slice(0,300);b.appendChild(d)}
+  if(document.body)put();else window.addEventListener('DOMContentLoaded',put)};
+window.onerror=function(m,u,l,c,e){if(String(m).indexOf('ResizeObserver')<0)window.showErr('第 '+l+' 行第 '+c+' 字',e||m)};
+window.addEventListener('unhandledrejection',function(e){window.showErr('非同步',e.reason)});
+</script>
+</head>
+<body>
+<header><h1>魔術方塊求解器</h1><div id="pick" role="group" aria-label="選擇魔方"></div></header>
+<main>
+<section class="stage" aria-label="主畫面">
+  <div class="top"><p id="hold"></p><button id="recolor">填入顏色</button><button id="flip" aria-pressed="false">看背面</button></div>
+  <div class="view"><div class="pal" id="palL" role="group" aria-label="顏色"></div><div class="cv"><canvas id="cube" role="img"></canvas><video id="cam" playsinline muted aria-hidden="true"></video><input type="file" id="shot" accept="image/*" capture="environment" hidden></div><div class="pal" id="palR" role="group" aria-label="顏色"></div></div>
+  <div class="fillbar">
+    <div id="nav" role="group" aria-label="選擇要填的面"></div>
+    <p id="msg" role="status"></p>
+    <div class="row fillrow"><button id="solve">開始求解</button><button id="scan">用鏡頭填色</button><button id="undo">復原</button><button id="clear">清空重填</button><button id="rand">隨機打亂</button><button id="center" aria-pressed="false">改中心色</button></div>
+    <div class="row scanrow"><button id="shoot">拍下這一面</button><button id="retake">重拍</button><button id="swap">換鏡頭</button><button id="unscan">關閉鏡頭</button><label id="zoomer">放大<input type="range" id="zoom" min="1" max="3" step="0.02" value="1" aria-label="放大畫面"></label></div>
+  </div>
+  <div class="show">
+  <div class="now"><div id="glyph"></div><div><p id="say">準備中</p><p id="sub"></p></div><div id="count"></div></div>
+  <div class="ctl">
+    <button id="first" aria-label="回到開頭"><svg viewBox="0 0 20 20"><path d="M3 3h3v14H3zM17 3v14L7 10z"/></svg></button>
+    <button id="prev" aria-label="上一步"><svg viewBox="0 0 20 20"><path d="M15 3v14L4 10z"/></svg></button>
+    <button id="play"><svg viewBox="0 0 20 20"><path id="picon" d="M5 3v14l12-7z"/></svg><span id="ptext">播放</span></button>
+    <button id="next" aria-label="下一步"><svg viewBox="0 0 20 20"><path d="M5 3v14l11-7z"/></svg></button>
+    <button id="last" aria-label="跳到結尾"><svg viewBox="0 0 20 20"><path d="M14 3h3v14h-3zM3 3v14l10-7z"/></svg></button>
+    <button id="copy">複製解法</button>
+    <div class="speed" role="group" aria-label="播放速度"></div>
+  </div>
+  <div id="parts" role="group" aria-label="解法階段"></div>
+  <ol id="steps" aria-label="目前階段的步驟"></ol>
+  </div>
+</section>
+<section class="panel">
+  <div class="tabs" role="tablist"><button role="tab" id="t-solve" aria-controls="solver-box">求解</button><button role="tab" id="t-learn" aria-controls="lesson">教學</button></div>
+  <div class="box" id="solver-box" role="tabpanel" aria-labelledby="t-solve">
+    <h2 id="title"></h2>
+    <p id="info"></p>
+    <ol class="how"><li><b>拿好方向。</b>有固定中心的魔方，讓白色中心朝上、綠色中心正對自己。其他魔方怎麼拿都可以，但全程不要換。</li>
+      <li><b>在主畫面填色。</b>點兩側的顏色，再點立體方塊上的格子。數字是還剩幾格沒填。填完一面會自動轉到下一面，你也跟著轉動手上的魔方。</li>
+      <li><b>也可以用鏡頭。</b>按「用鏡頭填色」，依照指示讓每一面對準框線，按一下就填好一面。六面都拍完後會一起校正顏色，紅色和橘色最容易認錯，請再看一眼。</li>
+      <li><b>自動檢查。</b>填滿後會馬上檢查，有問題的格子會打叉，直接點格子就能改。</li>
+      <li><b>開始求解。</b>主畫面會切換成解法示範，跟著箭頭一步一步轉。</li></ol>
+    <p id="slow"></p>
+    <div class="row"><button id="reset">變回完成狀態</button></div>
+    <details id="more"><summary>手動轉動與公式</summary>
+      <div class="turns"></div>
+      <form id="ff"><input type="text" id="formula" aria-label="轉動公式" autocomplete="off" autocapitalize="off" spellcheck="false"><button>套用</button></form>
+    </details>
+  </div>
+  <div class="box" id="lesson" role="tabpanel" aria-labelledby="t-learn" hidden></div>
+</section>
+</main>
+
+<script id="solver">
+// 求解核心：Kociemba 二階段演算法。整個函式不依賴頁面，會原封不動送進 Web Worker 執行。
+// 方塊以 54 個字元表示，面的順序是 U R F D L B，每面由左到右、由上到下。
+function cubeSolver(){
+  const FACES='URFDLB';
+  // 角塊與邊塊在 54 格中的位置（角塊第一格必為 U 或 D 面）
+  const CF=[[8,9,20],[6,18,38],[0,36,47],[2,45,11],[29,26,15],[27,44,24],[33,53,42],[35,17,51]];
+  const EF=[[5,10],[7,19],[3,37],[1,46],[32,16],[28,25],[30,43],[34,52],[23,12],[21,41],[50,39],[48,14]];
+  const faceOf=i=>i/9|0;
+  const CC=CF.map(a=>a.map(faceOf)),EC=EF.map(a=>a.map(faceOf));
+  const O8=[0,0,0,0,0,0,0,0],O12=[0,0,0,0,0,0,0,0,0,0,0,0],I12=O12.map((_,i)=>i);
+  const mk=(cp,co,ep,eo)=>({cp,co,ep,eo});
+  const BASIC=[
+    mk([3,0,1,2,4,5,6,7],O8,[3,0,1,2,4,5,6,7,8,9,10,11],O12),
+    mk([4,1,2,0,7,5,6,3],[2,0,0,1,1,0,0,2],[8,1,2,3,11,5,6,7,4,9,10,0],O12),
+    mk([1,5,2,3,0,4,6,7],[1,2,0,0,2,1,0,0],[0,9,2,3,4,8,6,7,1,5,10,11],[0,1,0,0,0,1,0,0,1,1,0,0]),
+    mk([0,1,2,3,5,6,7,4],O8,[0,1,2,3,5,6,7,4,8,9,10,11],O12),
+    mk([0,2,6,3,4,1,5,7],[0,1,2,0,0,2,1,0],[0,1,10,3,4,5,9,7,8,2,6,11],O12),
+    mk([0,1,3,7,4,5,2,6],[0,0,1,2,0,0,2,1],[0,1,2,11,4,5,6,10,8,9,3,7],[0,0,0,1,0,0,0,1,0,0,1,1])];
+  const mul=(a,b)=>mk(b.cp.map(p=>a.cp[p]),b.cp.map((p,i)=>(a.co[p]+b.co[i])%3),b.ep.map(p=>a.ep[p]),b.ep.map((p,i)=>a.eo[p]^b.eo[i]));
+  const inv=a=>{const r=mk([],[],[],[]);a.cp.forEach((p,i)=>{r.cp[p]=i;r.co[p]=(3-a.co[i])%3});a.ep.forEach((p,i)=>{r.ep[p]=i;r.eo[p]=a.eo[i]});return r};
+  const key=a=>[a.cp,a.co,a.ep,a.eo].join('|');
+  const ID=mk(I12.slice(0,8),O8,I12,O12);
+  // 18 種轉動：編號 = 面 * 3 + (0 順時針, 1 半圈, 2 逆時針)
+  const MOVE=[];for(const b of BASIC){const b2=mul(b,b);MOVE.push(b,b2,mul(b2,b))}
+  const NAME=MOVE.map((_,m)=>FACES[m/3|0]+['','2',"'"][m%3]);
+
+  const parity=p=>{let s=0;for(let i=0;i<p.length;i++)for(let j=0;j<i;j++)s^=p[j]>p[i];return s};
+
+  // 檢查填色。回傳每色數量、有問題的格子、錯誤說明；沒問題時附上方塊物件。
+  function inspect(str){
+    const count={};for(const c of FACES)count[c]=0;let blank=0;
+    for(const c of str)c in count?count[c]++:blank++;
+    const map={};for(let f=0;f<6;f++)map[str[f*9+4]]=f;            // 中心色決定哪個顏色屬於哪一面
+    const v=[...str].map(c=>c in map?map[c]:-1);
+    const cube=mk([],[],[],[]),bad=new Set(),dup=new Set();
+    const scan=(slots,colors,P,O)=>{const seen={};slots.forEach((cells,i)=>{
+      const got=cells.map(c=>v[c]);if(got.includes(-1))return;
+      const n=cells.length;let hit=-1,ori=0;
+      for(let o=0;o<n&&hit<0;o++)for(let j=0;j<colors.length;j++)if(colors[j].every((c,k)=>c===got[(k+o)%n])){hit=j;ori=o;break}
+      if(hit<0){cells.forEach(c=>bad.add(c));return}
+      if(hit in seen){cells.concat(slots[seen[hit]]).forEach(c=>dup.add(c));return}
+      seen[hit]=i;P[i]=hit;O[i]=ori})};
+    scan(CF,CC,cube.cp,cube.co);scan(EF,EC,cube.ep,cube.eo);
+    const r={count,blank,cells:[...bad,...dup],code:'',cube:null},over=[...FACES].filter(c=>count[c]>9);
+    if(bad.size)r.code='piece';else if(dup.size)r.code='dup';else if(over.length)r.code='count';else if(blank)r.code='blank';
+    else if(cube.co.reduce((a,b)=>a+b)%3)r.code='twist';
+    else if(cube.eo.reduce((a,b)=>a+b)%2)r.code='flip';
+    else if(parity(cube.cp)!==parity(cube.ep))r.code='swap';
+    else r.cube=cube;
+    return r}
+
+  // ---- 座標與查表 ----
+  let T=null;
+  const P2=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17].filter(m=>m%9<3||m%3===1);   // 第二階段只用 U D 與其他面的半圈
+  const rank=p=>{let r=0;const n=p.length;for(let i=0;i<n;i++){let c=0;for(let j=i+1;j<n;j++)if(p[j]<p[i])c++;r=r*(n-i)+c}return r};
+  const unrank=(r,n)=>{const d=[];for(let i=1;i<=n;i++){d.unshift(r%i);r=r/i|0}const a=[...Array(n).keys()];return d.map(k=>a.splice(k,1)[0])};
+  const twistOf=co=>{let t=0;for(let i=0;i<7;i++)t=t*3+co[i];return t};
+  const flipOf=eo=>{let t=0;for(let i=0;i<11;i++)t=t*2+eo[i];return t};
+  const maskOf=ep=>{let m=0;for(let i=0;i<12;i++)if(ep[i]>7)m|=1<<i;return m};
+
+  function init(progress=()=>{}){
+    if(T)return;const t={};
+    const SL=[],SI=new Int16Array(4096).fill(-1);
+    for(let m=0;m<4096;m++){let c=0;for(let i=0;i<12;i++)c+=m>>i&1;if(c===4){SI[m]=SL.length;SL.push(m)}}
+    t.SI=SI;t.S0=SI[0xF00];
+    t.tw=new Uint16Array(2187*18);t.fl=new Uint16Array(2048*18);t.sl=new Uint16Array(495*18);
+    for(let i=0;i<2187;i++){const co=[];let x=i,s=0;for(let k=6;k>=0;k--){co[k]=x%3;s+=co[k];x=x/3|0}co[7]=(21-s)%3;
+      for(let m=0;m<18;m++){const M=MOVE[m];t.tw[i*18+m]=twistOf(M.cp.map((p,k)=>(co[p]+M.co[k])%3))}}
+    for(let i=0;i<2048;i++){const eo=[];let x=i,s=0;for(let k=10;k>=0;k--){eo[k]=x&1;s^=x&1;x>>=1}eo[11]=s;
+      for(let m=0;m<18;m++){const M=MOVE[m];t.fl[i*18+m]=flipOf(M.ep.map((p,k)=>eo[p]^M.eo[k]))}}
+    for(let i=0;i<495;i++)for(let m=0;m<18;m++){let r=0;MOVE[m].ep.forEach((p,k)=>{if(SL[i]>>p&1)r|=1<<k});t.sl[i*18+m]=SI[r]}
+    progress(.2);
+    t.cp=new Uint16Array(40320*10);t.ud=new Uint16Array(40320*10);t.sp=new Uint8Array(24*10);
+    for(let i=0;i<40320;i++){const p=unrank(i,8);for(let k=0;k<10;k++){const M=MOVE[P2[k]];
+      t.cp[i*10+k]=rank(M.cp.map(q=>p[q]));t.ud[i*10+k]=rank(M.ep.slice(0,8).map(q=>p[q]))}}
+    for(let i=0;i<24;i++){const p=unrank(i,4);for(let k=0;k<10;k++)t.sp[i*10+k]=rank(MOVE[P2[k]].ep.slice(8).map(q=>p[q-8]))}
+    progress(.5);
+    // 剪枝表：從完成狀態往外做廣度優先搜尋，記錄每組座標至少還要幾步
+    const prune=(na,ma,nb,mb,nm,start)=>{const d=new Int8Array(na*nb).fill(-1);let q=new Int32Array(na*nb),h=0,e=1;q[0]=start;d[start]=0;
+      while(h<e){const x=q[h++],a=x/nb|0,b=x%nb,v=d[x]+1;for(let m=0;m<nm;m++){const y=ma[a*nm+m]*nb+mb[b*nm+m];if(d[y]<0){d[y]=v;q[e++]=y}}}return d};
+    t.pt=prune(2187,t.tw,495,t.sl,18,t.S0);progress(.62);
+    t.pf=prune(2048,t.fl,495,t.sl,18,t.S0);progress(.74);
+    t.pc=prune(40320,t.cp,24,t.sp,10,0);progress(.87);
+    t.pe=prune(40320,t.ud,24,t.sp,10,0);progress(1);
+    T=t}
+
+  // 繞 URF 對角線旋轉整顆方塊，配合反向求解，共有 6 種切入角度，能更快找到短解
+  const ROT=mk([0,4,5,1,3,7,6,2],[1,2,1,2,2,1,2,1],[1,8,5,9,3,11,7,10,0,4,6,2],[1,0,1,0,1,0,1,0,1,1,1,1]);
+  const ROTI=inv(ROT),byKey={};MOVE.forEach((m,i)=>byKey[key(m)]=i);
+  const BACK=MOVE.map(m=>byKey[key(mul(mul(ROT,m),ROTI))]);        // 旋轉後座標的轉動換回原座標
+
+  function solve(cube,limit=1000){
+    init();
+    if(key(cube)===key(ID))return[];
+    const t0=Date.now(),{tw,fl,sl,cp,ud,sp,pt,pf,pc,pe,SI,S0}=T;
+    const jobs=[];let c=cube;
+    for(let r=0;r<3;r++){for(const back of[0,1]){const q=back?inv(c):c;jobs.push({r,back,q,tw:twistOf(q.co),fl:flipOf(q.eo),sl:SI[maskOf(q.ep)]})}c=mul(mul(ROTI,c),ROT)}
+    let best=null,len=31,stop=false,nodes=0,job;const path=new Int8Array(40);
+    const clash=(f,l)=>f===l||f+3===l;                               // 同一面不連轉；對面兩層只留一種順序
+    function phase2(c,u,s,d,togo,last){
+      if(!togo)return!c&&!u&&!s;
+      for(let k=0;k<10;k++){const m=P2[k],f=m/3|0;if(clash(f,last))continue;
+        const C=cp[c*10+k],U=ud[u*10+k],S=sp[s*10+k];
+        if(pc[C*24+S]>=togo||pe[U*24+S]>=togo)continue;
+        path[d]=m;if(phase2(C,U,S,d+1,togo-1,f))return true}
+      return false}
+    function phase1(a,b,s,d,togo,last){
+      if(!togo){
+        let q=job.q;for(let i=0;i<d;i++)q=mul(q,MOVE[path[i]]);
+        const C=rank(q.cp),U=rank(q.ep.slice(0,8)),S=rank(q.ep.slice(8));
+        for(let n=Math.max(pc[C*24+S],pe[U*24+S]),max=Math.min(10,len-1-d);n<=max;n++)if(phase2(C,U,S,d,n,last)){
+          len=d+n;let o=[...path.slice(0,len)];
+          if(job.back)o=o.reverse().map(m=>m-m%3+2-m%3);
+          for(let i=0;i<job.r;i++)o=o.map(m=>BACK[m]);
+          best=o;break}
+        return}
+      if(!(++nodes&1023)&&best&&Date.now()-t0>limit)stop=true;
+      for(let m=0;m<18&&!stop;m++){const f=m/3|0;if(clash(f,last))continue;
+        if(togo===1&&P2.includes(m))continue;                        // 最後一步必須真的進入第二階段
+        const A=tw[a*18+m],B=fl[b*18+m],S=sl[s*18+m];
+        if(pt[A*495+S]>=togo||pf[B*495+S]>=togo)continue;
+        path[d]=m;phase1(A,B,S,d+1,togo-1,f)}}
+    for(let depth=0;depth<len&&!stop;depth++)for(job of jobs){
+      if(stop||depth>=len)break;
+      if(Math.max(pt[job.tw*495+job.sl],pf[job.fl*495+job.sl])<=depth)phase1(job.tw,job.fl,job.sl,0,depth,-9)}
+    return best}
+
+  return{FACES,NAME,MOVE,ID,mul,inspect,init,solve,key,CF,EF}}
+</script>
+
+<script id="engine">
+// 共用引擎：任何魔方都用「凸多面體 + 切割平面」描述，格子、方塊、轉動全部由幾何推算。
+function puzzleEngine(Core){
+  // 舊版 Safari（15.3 以前）沒有 at()
+  for(const T of[Array,String,Uint8Array,Int16Array])if(!T.prototype.at)Object.defineProperty(T.prototype,'at',{value(i){return this[i<0?this.length+i:i]}});
+  // ---- 向量 ----
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],unit=a=>{const l=Math.hypot(...a);return a.map(x=>x/l)};
+  const rot=(v,k,t)=>{const c=Math.cos(t),s=Math.sin(t),x=cross(k,v),d=dot(k,v)*(1-c);return[v[0]*c+x[0]*s+k[0]*d,v[1]*c+x[1]*s+k[1]*d,v[2]*c+x[2]*s+k[2]*d]};
+  const clip=(poly,n,d,keepBelow)=>{const o=[],s=keepBelow?1:-1;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length],a=s*(dot(p,n)-d),b=s*(dot(q,n)-d);
+    if(a<=1e-9)o.push(p);if(a<-1e-9&&b>1e-9||a>1e-9&&b<-1e-9)o.push(add(p,add(q,p,-1),a/(a-b)))});return o.length>2?o:null};
+  const sheet=(n,d)=>{const u=unit(cross(n,Math.abs(n[1])>.9?[1,0,0]:[0,1,0])),w=cross(n,u),c=n.map(x=>x*d),B=20;return[[1,1],[-1,1],[-1,-1],[1,-1]].map(([a,b])=>add(add(c,u,a*B),w,b*B))};
+  const mean=p=>p.reduce((a,b)=>add(a,b),[0,0,0]).map(x=>x/p.length);
+
+  // ---- 魔方定義 ----
+  const ring=(y,phi)=>{const r=Math.sqrt(1-y*y),t=phi*Math.PI/180;return[r*Math.sin(t),y,r*Math.cos(t)]};
+  const CUBEF=[['U',[0,1,0]],['R',[1,0,0]],['F',[0,0,1]],['D',[0,-1,0]],['L',[-1,0,0]],['B',[0,0,-1]]];
+  function define(id){
+    if(/^[2-7]$/.test(id)){const N=+id,cuts=[];for(let i=1;i<N;i++)cuts.push(-1+2*i/N);
+      return{N,kind:'cube',faces:CUBEF,axes:[['R',[1,0,0]],['U',[0,1,0]],['F',[0,0,1]]].map(([name,v])=>({name,v,cuts,order:4}))}}
+    if(id==='skewb')return{kind:'skewb',faces:CUBEF,axes:[['F',[1,1,1]],['U',[-1,1,-1]],['L',[-1,-1,1]],['R',[1,-1,-1]]].map(([name,v])=>({name,v:unit(v),cuts:[0],order:3}))};
+    if(id==='pyra'){const n={D:[0,-1,0],F:ring(1/3,0),R:ring(1/3,120),L:ring(1/3,240)},c=[1/3,5/3];
+      return{kind:'pyra',faces:[['F',n.F],['R',n.R],['L',n.L],['D',n.D]],axes:[['U','D'],['L','R'],['R','L'],['B','F']].map(([name,f])=>({name,v:n[f].map(x=>-x),cuts:c,order:3}))}}
+    const h=1/Math.sqrt(5),f=[['U',[0,1,0]],['F',ring(h,0)],['R',ring(h,72)],['BR',ring(h,144)],['BL',ring(h,216)],['L',ring(h,288)],
+      ['DR',ring(-h,36)],['DBR',ring(-h,108)],['DB',ring(-h,180)],['DBL',ring(-h,252)],['DL',ring(-h,324)],['D',[0,-1,0]]];
+    return{kind:'mega',faces:f,axes:f.map(([name,v])=>({name,v,cuts:[.72],order:5}))}}
+
+  const cache={};
+  function puzzle(id){
+    if(cache[id])return cache[id];
+    const P=define(id);P.id=id;P.faces=P.faces.map(([name,n])=>({name,n}));
+    P.faces.forEach(f=>{let p=sheet(f.n,1);for(const g of P.faces)if(g!==f)p=clip(p,g.n,1,true);
+      f.poly=p;f.up=Math.abs(f.n[1])>.99?[0,0,-f.n[1]]:unit(add([0,1,0],f.n,-f.n[1]));f.right=cross(f.up,f.n);
+      f.mid=mean(p);f.size=Math.max(...p.map(q=>Math.hypot(...add(q,f.mid,-1))))});
+    P.radius=Math.max(...P.faces.flatMap(f=>f.poly.map(q=>Math.hypot(...q))));
+    // 用所有切割平面把每一面切成格子，依「由上到下、由左到右」排序
+    P.cells=[];P.faces.forEach((f,fi)=>{let ps=[f.poly];for(const a of P.axes)for(const d of a.cuts)ps=ps.flatMap(p=>[clip(p,a.v,d,true),clip(p,a.v,d,false)].filter(Boolean));
+      const cs=ps.map(p=>{const c=mean(p);return{f:fi,poly:p,c,x:dot(add(c,f.mid,-1),f.right),y:dot(add(c,f.mid,-1),f.up)}});
+      cs.sort((a,b)=>Math.abs(a.y-b.y)>1e-6?b.y-a.y:a.x-b.x);f.cells=cs.map((c,i)=>P.cells.length+i);P.cells.push(...cs)});
+    P.n=P.cells.length;P.cells.forEach(c=>{c.lay=P.axes.map(a=>a.cuts.filter(d=>dot(c.c,a.v)>d).length)});
+    // 層別組合相同的格子屬於同一塊
+    const sig={};P.cells.forEach((c,i)=>(sig[c.lay.join()]??=[]).push(i));P.pieces=Object.values(sig);P.pieces.forEach((p,i)=>p.forEach(c=>P.cells[c].piece=i));
+    P.ident=Int16Array.from(P.cells,(_,i)=>i);P.perms={};
+    P.solved=P.cells.map(c=>c.f);
+    return cache[id]=P}
+  // 轉動：{a:軸, lo, hi:層範圍, k:次數}，k 為從軸的外側看的順時針次數。回傳 src，使得 新[i]=舊[src[i]]
+  const comp=(p,q)=>{const r=new Int16Array(q.length);for(let i=0;i<q.length;i++)r[i]=p[q[i]];return r};   // 先 p 後 q
+  function perm(P,m){
+    const key=m.a+'_'+m.lo+'_'+m.hi+'_'+m.k;if(P.perms[key])return P.perms[key];
+    let r;const ax=P.axes[m.a];
+    if(m.k>1)r=comp(perm(P,{...m,k:m.k-1}),perm(P,{...m,k:1}));
+    else{r=P.ident.slice();const t=-2*Math.PI/ax.order,inL=i=>{const l=P.cells[i].lay[m.a];return l>=m.lo&&l<=m.hi};
+      const mv=[...P.ident].filter(inL);
+      for(const i of mv){const c=rot(P.cells[i].c,ax.v,t);let best=-1,bd=1e-4;for(const j of mv){const q=P.cells[j].c,d=(q[0]-c[0])**2+(q[1]-c[1])**2+(q[2]-c[2])**2;if(d<bd){bd=d;best=j}}r[best]=i}}
+    return P.perms[key]=r}
+  const permOf=(P,ms)=>ms.reduce((p,m)=>comp(p,perm(P,m)),P.ident);
+  const apply=(P,s,m)=>{const p=perm(P,m),o=new Array(s.length);for(let i=0;i<o.length;i++)o[i]=s[p[i]];return o};
+  const run=(P,s,ms)=>ms.reduce((x,m)=>apply(P,x,m),s);
+  const invert=(P,m)=>({...m,k:P.axes[m.a].order-m.k});
+
+  // ---- 記號 ----
+  const NEG={R:'L',U:'D',F:'B'},POS={L:0,D:1,B:2};
+  const suffix=(k,o)=>o===4?['','2',"'"][k-1]:o===3?['',"'"][k-1]:['','2',"2'","'"][k-1];
+  function name(P,m){const ax=P.axes[m.a],o=ax.order;
+    if(P.kind==='pyra')return(m.lo===2?ax.name.toLowerCase():ax.name)+suffix(m.k,o);
+    if(P.kind!=='cube')return ax.name+suffix(m.k,o);
+    const top=P.N-1,neg=m.lo===0||m.hi!==top&&m.lo+m.hi<top,f=neg?NEG[ax.name]:ax.name,k=neg?4-m.k:m.k,a=neg?m.lo+1:P.N-m.hi,b=neg?m.hi+1:P.N-m.lo;
+    return(a===1?(b===1?f:(b>2?b:'')+f+'w'):(a===b?a:a+'-'+b)+f)+suffix(k,4)}
+  function parse(P,text){
+    const out=[],s=text.replace(/[’‘′`]/g,"'").replace(/[()\s,]+/g,' ').trim();if(!s)return out;
+    for(const t of s.split(' ')){
+      if(P.kind==='cube'){const m=/^(?:(\d)(?:-(\d))?)?([URFDLB])(w?)(2'?|')?$/.exec(t);if(!m)return null;
+        let a=1,b=1;if(m[4]){b=+(m[1]||2)}else if(m[1]){a=+m[1];b=+(m[2]||m[1])}if(b>=P.N&&P.N>1&&b!==1||a<1||a>b)return null;
+        const neg=m[3]in POS,ax=neg?POS[m[3]]:P.axes.findIndex(x=>x.name===m[3]);let k=!m[5]?1:m[5][0]==='2'?2:3;if(neg)k=4-k;
+        out.push(neg?{a:ax,lo:a-1,hi:b-1,k}:{a:ax,lo:P.N-b,hi:P.N-a,k})}
+      else{const m=/^([A-Za-z]+?)(2'?|')?$/.exec(t);if(!m)return null;const o=P.axes[0].order;
+        const tip=P.kind==='pyra'&&m[1]===m[1].toLowerCase(),ax=P.axes.findIndex(x=>x.name===(tip?m[1].toUpperCase():m[1]));if(ax<0)return null;
+        const k=(({"":1,"'":-1,"2":2,"2'":-2})[m[2]||'']+o)%o,top=P.axes[ax].cuts.length;out.push({a:ax,lo:tip?2:1,hi:top,k})}}
+    return out}
+  // 合併同一軸的連續轉動
+  function tidy(P,ms){if(P.kind==='pyra')return ms;                 // 三角錐的小尖角與大角不能合併
+    const groups=[];for(const m of ms){const l=groups.at(-1);if(l&&l.a===m.a)l.ms.push(m);else groups.push({a:m.a,ms:[m]})}
+    const out=[];let changed=false;
+    for(const{a,ms:g}of groups){const o=P.axes[a].order,L=P.axes[a].cuts.length+1,amt=Array(L).fill(0);for(const m of g)for(let l=m.lo;l<=m.hi;l++)amt[l]=(amt[l]+m.k)%o;
+      const r=[];for(let l=0;l<L;l++){if(!amt[l])continue;const e=r.at(-1);if(e&&e.hi===l-1&&e.k===amt[l])e.hi=l;else r.push({a,lo:l,hi:l,k:amt[l]})}
+      if(r.length<g.length){out.push(...r);changed=true}else out.push(...g)}
+    return changed?tidy(P,out):out}
+
+  // ---- 方塊辨識：由顏色推回每一格原本來自哪裡 ----
+  const unitMoves=P=>P.axes.flatMap((a,i)=>a.cuts.concat(0).map((_,l)=>({a:i,lo:l,hi:l,k:1})).filter(m=>P.kind==='cube'||m.lo>0));
+  function orbits(P){
+    if(P.orbits)return P.orbits;const seen=new Set(),gens=unitMoves(P).map(m=>{const p=perm(P,m),q=new Int16Array(P.n);p.forEach((s,i)=>q[s]=i);return q});P.orbits=[];
+    const skip=P.kind==='cube'?p=>p.length===1&&!(P.N%2&&P.cells[p[0]].lay.filter(l=>l===(P.N-1)/2).length===2):()=>false;
+    P.pieces.forEach((pc,pi)=>{if(seen.has(pi))return;
+      if(skip(pc)){seen.add(pi);return}
+      const n=mean(pc.map(i=>P.cells[i].c)),u=unit(cross(n,[.31,.77,.52])),w=cross(unit(n),u);
+      const t0=[...pc].sort((a,b)=>Math.atan2(dot(P.cells[a].c,u),dot(P.cells[a].c,w))-Math.atan2(dot(P.cells[b].c,u),dot(P.cells[b].c,w)));
+      const list=[t0],keys=new Set([t0.join()]);for(let i=0;i<list.length;i++)for(const g of gens){const t=list[i].map(c=>g[c]),k=t.join();if(!keys.has(k)){keys.add(k);list.push(t)}}
+      const at={};list.forEach(t=>{(at[P.cells[t[0]].piece]??=[]).push(t)});Object.keys(at).forEach(k=>seen.add(+k));
+      P.orbits.push({size:pc.length,at,home:Object.fromEntries(Object.entries(at).map(([k,v])=>[k,v[0]]))})});
+    return P.orbits}
+
+  const COMMON={cube:[3,4,5,0,1,2]};
+  // 每一面完成後該是什麼顏色
+  function scheme(P,s){
+    const face=n=>P.faces.findIndex(f=>f.name===n),uniq=a=>a.every(x=>x>=0)&&new Set(a).size===a.length?a:null;
+    if(P.kind==='mega'||P.kind==='cube'&&P.N%2)return uniq(P.faces.map(f=>s[f.cells.find(c=>P.pieces[P.cells[c].piece].length===1&&Math.hypot(P.cells[c].x,P.cells[c].y)<1e-6)]));
+    if(P.kind==='pyra'){const r=Array(4).fill(-1);P.axes.forEach((a,i)=>{const pc=P.pieces.find(p=>p.length===3&&P.cells[p[0]].lay[i]===1&&p.every(c=>P.cells[c].lay[i]===1)&&P.cells[p[0]].lay.every((l,j)=>j===i||l===0));
+        const cs=pc.map(c=>s[c]);if(new Set(cs).size===3&&!cs.includes(-1)){const opp=P.faces.findIndex(f=>dot(f.n,a.v)<-.99);r[opp]=6-cs[0]-cs[1]-cs[2]}});return uniq(r)}
+    const corners=P.pieces.filter(p=>p.length===3);
+    if(P.kind==='skewb'){const A=corners.filter(p=>P.axes.some(a=>dot(unit(mean(p.map(c=>P.cells[c].c))),a.v)>.99));
+      return uniq(P.faces.map((_,f)=>{const two=A.filter(p=>p.some(c=>P.cells[c].f===f)).map(p=>p.map(c=>s[c])),x=two[0].filter(c=>two[1].includes(c));return x.length===1?x[0]:-1}))}
+    // 偶數階沒有固定中心：以左後下角為準，對面色由角塊推得
+    const adj=Array.from({length:6},()=>new Set());let full=true;corners.forEach(p=>{const cs=p.map(c=>s[c]);if(cs.includes(-1)){full=false;return}cs.forEach(a=>cs.forEach(b=>a!==b&&adj[a].add(b)))});
+    const opp=c=>{if(c<0)return-1;if(!full)return COMMON.cube[c];const o=[0,1,2,3,4,5].filter(x=>x!==c&&!adj[c].has(x));return o.length===1?o[0]:COMMON.cube[c]};
+    const base=corners.find(p=>P.cells[p[0]].lay.every(l=>l===0)),r=Array(6).fill(-1);base.forEach(c=>r[P.cells[c].f]=s[c]);
+    [['U','D'],['R','L'],['F','B']].forEach(([a,b])=>r[face(a)]=opp(r[face(b)]));return uniq(r)}
+
+  function identify(P,s,sch){
+    const from=new Int16Array(P.n).fill(-1),bad=[],dup=[];
+    for(const o of orbits(P)){const used={};
+      for(const q in o.at){const cells=o.at[q][0];if(cells.some(c=>s[c]<0))continue;let hit=null;
+        for(const h in o.home){const H=o.home[h];for(const T of o.at[q])if(T.every((c,k)=>s[c]===sch[P.cells[H[k]].f])){hit=[h,T,H];break}if(hit)break}
+        if(!hit)bad.push(...cells);else if(used[hit[0]])dup.push(...cells,...used[hit[0]]);else{used[hit[0]]=cells;hit[1].forEach((c,k)=>from[c]=hit[2][k])}}}
+    return{from,bad,dup}}
+  const parityOf=(P,from,test)=>{const pos=P.pieces.map((p,i)=>i).filter(i=>test(P.pieces[i])),at=new Map(pos.map(i=>[i,P.cells[from[P.pieces[i][0]]].piece]));let r=0;const seen=new Set();
+    for(const i of pos){let j=i,l=0;while(!seen.has(j)){seen.add(j);j=at.get(j);l++}if(l&&l%2===0)r^=1}return r};
+  const twistSum=(P,from,n)=>{let t=0;for(const o of orbits(P))if(o.size===n)for(const q in o.at){const ref=o.home[q],H=o.home[P.cells[from[ref[0]]].piece];t+=ref.indexOf(ref.find(c=>from[c]===H[0]))}return t%n};
+
+  // 檢查填色，回傳錯誤代碼與可疑格子
+  function inspect(P,s){
+    const nc=P.faces.length,per=P.n/nc,count=Array(nc).fill(0);let blank=0;for(const c of s)c<0?blank++:count[c]++;
+    const r={count,per,blank,cells:[],code:'',from:null,scheme:null},sch=scheme(P,s);r.scheme=sch;
+    let I=null;if(sch){I=identify(P,s,sch);r.cells=[...new Set([...I.bad,...I.dup])]}
+    if(I&&I.bad.length)r.code='piece';else if(I&&I.dup.length)r.code='dup';else if(count.some(c=>c>per))r.code='count';else if(blank)r.code='blank';else if(!sch)r.code='scheme';
+    if(r.code)return r;
+    const{from}=I;
+    if(P.kind==='cube'){
+      if(twistSum(P,from,3))r.code='twist';
+      else if(P.N%2){const x=Core.inspect(reduced(P,s.map(c=>sch.indexOf(c))));r.code=x.code}
+      if(!r.code&&P.N>3)for(const o of centerOrbits(P)){const k=Array(6).fill(0);o.forEach(c=>k[s[c]]++);if(k.some(x=>x!==4)){r.code='center';break}}}
+    else if(P.kind==='mega'){if(twistSum(P,from,3))r.code='twist';else if(twistSum(P,from,2))r.code='flip';
+      else if(parityOf(P,from,p=>p.length===3)||parityOf(P,from,p=>p.length===2))r.code='swap'}
+    else if(!small(P).locate(from))r.code='unreachable';
+    if(!r.code)r.from=from;return r}
+
+  // ---- 小型魔方：查表 + 疊代加深，得到最少步數 ----
+  function small(P){
+    if(P.small)return P.small;
+    const top=P.axes[0].cuts.length,moves=P.axes.flatMap((x,a)=>Array.from({length:x.order-1},(_,k)=>({a,lo:1,hi:top,k:k+1}))),ps=moves.map(m=>perm(P,m)),nm=moves.length;
+    const len=c=>P.pieces[P.cells[c].piece].length,tip=c=>P.kind==='pyra'&&P.cells[c].lay.some(l=>l===2),all=[...P.ident];
+    const sets=P.kind==='cube'?[all.map(c=>P.cells[c].f%3===0?1:2),all.map(c=>P.cells[c].piece+1)]
+      :P.kind==='pyra'?[all.map(c=>len(c)===2?c+1:0),all.map(c=>len(c)===3&&!tip(c)?c+1:0)]
+      :[all.map(c=>len(c)===3?c+1:0),all.map(c=>len(c)===1?c+1:0)];
+    const tabs=sets.map(lab=>{const live=all.filter(c=>lab[c]),key=s=>String.fromCharCode(...live.map(c=>s[c])),ids=new Map([[key(lab),0]]),st=[lab],dep=[0],nx=[];
+      for(let i=0;i<st.length;i++)for(let m=0;m<nm;m++){const s=st[i],p=ps[m],t=s.map((_,j)=>s[p[j]]),k=key(t);let id=ids.get(k);if(id===undefined){id=st.length;ids.set(k,id);st.push(t);dep.push(dep[i]+1)}nx.push(id)}
+      return{lab,key,ids,dep:Uint8Array.from(dep),nx:Uint32Array.from(nx)}});
+    const locate=from=>{const r=tabs.map(t=>t.ids.get(t.key(all.map(c=>t.lab[from[c]]))));return r.includes(undefined)?null:r};
+    const search=from=>{const[a0,b0]=locate(from),[A,B]=tabs,path=[];
+      const dfs=(a,b,g,last)=>{if(!g)return!a&&!b;for(let m=0;m<nm;m++){const ax=moves[m].a;if(ax===last)continue;const x=A.nx[a*nm+m],y=B.nx[b*nm+m];if(A.dep[x]>=g||B.dep[y]>=g)continue;path.push(m);if(dfs(x,y,g-1,ax))return true;path.pop()}return false};
+      for(let d=Math.max(A.dep[a0],B.dep[b0]);;d++)if(dfs(a0,b0,d,-1))return path.map(m=>moves[m])};
+    return P.small={locate,search}}
+
+  // ---- 高階方塊：降階法 ----
+  const isCenter=(P,c)=>P.pieces[P.cells[c].piece].length===1;
+  function centerOrbits(P){if(P.co)return P.co;const f=unitMoves(P).map(m=>perm(P,m)),seen=new Set(),r=[];
+    for(let i=0;i<P.n;i++){if(!isCenter(P,i)||seen.has(i))continue;const l=[i];seen.add(i);for(let j=0;j<l.length;j++)for(const p of f){const t=p[l[j]];if(!seen.has(t)){seen.add(t);l.push(t)}}if(l.length===24)r.push(l)}return P.co=r}
+  // 取角塊、每條邊的一格、中心，組成三階狀態字串
+  function reduced(P,s){const N=P.N,pick=N%2?(N-1)/2:1;let o='';P.faces.forEach(f=>{for(const r of[0,pick,N-1])for(const c of[0,pick,N-1])o+=Core.FACES[s[f.cells[r*N+c]]]});return o}
+  function solve3(P,s,limit){const cube=Core.inspect(reduced(P,s)).cube;if(!cube)return null;return Core.solve(cube,limit).map(m=>parse(P,Core.NAME[m])[0])}
+
+  // 集束搜尋：每輪把每個候選狀態用巨集往前推，依「已用步數 + 估計剩餘」留下最好的幾個
+  function beam(starts,{expand,width,weight,want=1,key,dead}){
+    let layer=starts,done=[],low=1e9,idle=0;for(let round=0;round<200&&layer.length;round++){const l0=Math.min(...layer.map(n=>n.left));if(l0<low){low=l0;idle=0}else if(++idle>6)break;
+      const next=[];for(const n of layer){if(!n.left){done.push(n);continue}next.push(...expand(n))}
+      const best=done.length>=want?done.map(d=>d.cost).sort((a,b)=>a-b)[want-1]:1e9,seen=new Set();
+      next.sort((a,b)=>a.cost+a.left*weight-b.cost-b.left*weight);layer=[];let deadCount=0;
+      for(const n of next){if(n.cost>=best)continue;const s=n.make?n.make():n,k=key(s);if(seen.has(k))continue;seen.add(k);if(dead&&s.left&&dead(s)){if(++deadCount>width/2)continue}layer.push(s);if(layer.length>=width)break}}
+    return done.sort((a,b)=>a.cost-b.cost)}
+  const chain=n=>{const o=[];for(;n;n=n.prev)o.unshift(...(n.ms||[]));return o};
+
+  function centerKit(P,axis){
+    P.kits??=[];if(P.kits[axis])return P.kits[axis];
+    const N=P.N,cen=[...P.ident].filter(c=>isCenter(P,c)),loc=new Int16Array(P.n).fill(-1);cen.forEach((c,i)=>loc[c]=i);
+    const local=ms=>{const p=permOf(P,ms);return Int16Array.from(cen,c=>loc[p[c]])},face=Uint8Array.from(cen,c=>P.cells[c].f);
+    const ranges=[];for(let i=1;i<N-1;i++)for(let j=i;j<N-1;j++)ranges.push([i,j]);const mid=(N-1)/2,hasMid=([a,b])=>a<=mid&&mid<=b;
+    const faceMove=(f,k)=>{const n=P.faces[f].n,a=P.axes.findIndex(x=>Math.abs(dot(x.v,n))>.9),pos=dot(P.axes[a].v,n)>0;return{a,lo:pos?N-1:0,hi:pos?N-1:0,k:pos?k:4-k}};
+    const ends=[],sides=[];P.faces.forEach((f,i)=>(Math.abs(dot(f.n,P.axes[axis].v))>.9?ends:sides).push(i));
+    const pack=(ms,watch)=>{const p=local(ms),d=[],s=[];for(let i=0;i<p.length;i++)if(p[i]!==i&&watch[face[i]]){d.push(i);s.push(p[i])}return{ms,cost:ms.length,p,d:Int16Array.from(d),s:Int16Array.from(s)}};
+    // 換塊手法 [內層, 面·內層·面反向]：八步，只搬動三小塊，其餘中心不變；依目標格建立索引
+    const swaps=(turn,slices)=>{const list=[],byCell=cen.map(()=>[]);
+      for(const a of slices){const S={};for(const r of ranges)for(const k of[1,2,3])S[r+'_'+k]=local([{a,lo:r[0],hi:r[1],k}]);
+        for(const f of turn){if(Math.abs(dot(P.axes[a].v,P.faces[f].n))>.9)continue;const F=[0,1,2,3].map(k=>k&&local([faceMove(f,k)]));
+          for(const t of[1,3])for(const B of ranges)for(const c of[1,2,3]){const C=comp(comp(F[t],S[B+'_'+c]),F[4-t]),Ci=comp(comp(F[t],S[B+'_'+(4-c)]),F[4-t]);
+            for(const A of ranges)for(const k of[1,2,3]){const p=comp(comp(comp(S[A+'_'+k],C),S[A+'_'+(4-k)]),Ci),d=[],q=[];for(let i=0;i<p.length;i++)if(p[i]!==i){d.push(i);q.push(p[i])}
+              if(!d.length||d.length>3*(A[1]-A[0]+1)*(B[1]-B[0]+1))continue;
+              const sl=(r,k)=>({a,lo:r[0],hi:r[1],k}),e={mk:()=>[sl(A,k),faceMove(f,t),sl(B,c),faceMove(f,4-t),sl(A,4-k),faceMove(f,t),sl(B,4-c),faceMove(f,4-t)],cost:8,p,d:Int16Array.from(d),s:Int16Array.from(q),id:list.length};
+              list.push(e);d.forEach((x,i)=>byCell[x].push(e,q[i]))}}}}
+      return{n:list.length,byCell}};
+    function stage(turn,slices,watchFaces,swap){
+      const watch=P.faces.map((_,i)=>watchFaces.includes(i)),core=[];
+      for(const a of slices)for(const[lo,hi]of ranges)for(const k of[1,2,3]){const s={a,lo,hi,k},b={a,lo,hi,k:4-k};if(!hasMid([lo,hi]))core.push(pack([s],watch));
+        for(const f of turn){if(Math.abs(dot(P.axes[a].v,P.faces[f].n))>.9)continue;for(const t of[1,2,3])core.push(pack([s,faceMove(f,t),b],watch))}}
+      const one=[];for(const f of[...new Set([...turn,...sides])])for(const k of[1,2,3])one.push({ms:[faceMove(f,k)],f});
+      const pre=[{ms:[],p:local([])},...one.map(o=>({ms:o.ms,p:local(o.ms)}))];
+      one.forEach(a=>one.forEach(b=>{if(a.f<b.f||a.f!==b.f&&a.ms[0].a!==b.ms[0].a)pre.push({ms:[...a.ms,...b.ms],p:local([...a.ms,...b.ms])})}));
+      return{watch,want:Uint8Array.from(face,f=>watch[f]?f:99),core,swap,pre}}
+    const flat=[0,1,2].filter(a=>a!==axis),sA=swaps(ends,flat),sB=swaps(sides,[axis]);
+    return P.kits[axis]={cen,face,ends,sides,A:stage(ends,flat,ends,sA),B:stage(sides,[axis],sides,sB)}}
+
+  function runCenters(P,kit,st,starts,opt){
+    const{want:T,swap}=st,W=opt.weight,mark=new Int32Array(swap.n);let stamp=0;
+    const left=s=>{let w=0;for(let i=0;i<s.length;i++)if(T[i]<9&&s[i]!==T[i])w++;return w};
+    const nodes=starts.map(n=>({s:n.s,cost:n.cost,left:left(n.s),prev:n,ms:[],tag:n.tag}));
+    const expand=n=>{const out=[],lim=opt.branch;let worst=1e9;const s=n.s,len=s.length;
+      const push=(x,m,t,g)=>{const cost=n.cost+x.ms.length+m.cost,left=n.left-g,r=cost+left*W;if(out.length>=lim&&r>=worst)return;
+        out.push({cost,left,r,make:()=>{const z=new Uint8Array(len);for(let i=0;i<len;i++)z[i]=t[m.p[i]];return{s:z,cost,left,prev:n,ms:[...x.ms,...(m.ms||m.mk())],tag:n.tag}}});
+        if(out.length>2*lim){out.sort((a,b)=>a.r-b.r);out.length=lim;worst=out[lim-1].r}};
+      for(const x of st.pre){const p=x.p,t=new Uint8Array(len),ok=new Uint8Array(len);for(let i=0;i<len;i++){t[i]=s[p[i]];ok[i]=t[i]===T[i]?1:0}
+        for(const m of st.core){let g=0;const{d,s:q}=m;for(let i=0;i<d.length;i++)g+=(t[q[i]]===T[d[i]]?1:0)-ok[d[i]];if(g>0)push(x,m,t,g)}
+        if(n.left<=opt.comm){stamp++;for(let w=0;w<len;w++){const f=T[w];if(ok[w]||f>9)continue;const L=swap.byCell[w];
+          for(let i=0;i<L.length;i+=2){if(t[L[i+1]]!==f)continue;const m=L[i];if(mark[m.id]===stamp)continue;mark[m.id]=stamp;let g=0;const{d,s:q}=m;for(let k=0;k<d.length;k++)g+=(t[q[k]]===T[d[k]]?1:0)-ok[d[k]];if(g>0)push(x,m,t,g)}}}}
+      return out.sort((a,b)=>a.r-b.r).slice(0,lim)};
+    return beam(nodes,{expand,width:opt.width,weight:opt.weight,want:opt.want,key:n=>n.tag+String.fromCharCode(...n.s)})}
+
+  // 邊塊配對：巨集 = [內層 A 轉, 三階手法 X, 內層 A 轉回(, X 反向)]。
+  // 以「邊×方向」(24 種) 記錄來源；同一條邊的各層只差在該層或其鏡像層是否屬於 A，共四種情形。
+  function edgeKit(P){
+    const C=puzzle('3');if(C.ek)return C.ek;const slots=[],id=new Map();
+    C.pieces.forEach(p=>{if(p.length===2){const i=slots.length;slots.push(p);id.set(p[0],2*i);id.set(p[1],2*i+1)}});
+    const cells=slots.flat(),nrm=c=>P.faces[C.cells[c].f].n,sp=ms=>{const p=permOf(C,ms);return Uint8Array.from(cells,c=>id.get(p[c]))};
+    const dir=cells.map((c,o)=>cross(nrm(c),nrm(cells[o^1]))),sign=dir.map(d=>Math.round(d[1]));           // 0 表示不是直立的邊
+    const pw=(t,k)=>{const m=parse(C,t)[0];return{...m,k:m.k===1?k:4-k}},ring=['F','R','B','L'],X=[];
+    ring.forEach((r,i)=>{const n=ring[(i+1)%4],b=ring[(i+3)%4];
+      for(const u of['U','D'])for(const a of[1,2,3])for(const c of[1,2,3])X.push([pw(r,a),pw(u,c),pw(r,4-a)]);
+      for(const a of[1,2,3])for(const c of[1,2,3])for(const q of[n,b])X.push([pw(r,a),pw(q,c),pw(r,4-a),pw(q,4-c)]);
+      for(const u of['U','D'])for(const q of[n,b])for(const e of[1,3])for(const h of[1,3])X.push([pw(r,e),pw(u,h),pw(r,4-e),pw(q,h),pw(r,4-e),pw(q,4-h),pw(r,e)])});
+    const inv=ms=>[...ms].reverse().map(m=>({...m,k:4-m.k})),E=[0,1,2,3].map(k=>k&&sp([{a:1,lo:1,hi:1,k}])),none=sp([]),raw=[];
+    for(const k of[1,2,3])for(const x of X){const f=sp(x);raw.push({k,x,y:[],X:f,Y:none});if(x.length===3)raw.push({k,x,y:inv(x),X:f,Y:sp(inv(x))})}
+    const one=['U','R','F','D','L','B'].flatMap((f,i)=>[1,2,3].map(k=>({i,ms:[pw(f,k)]}))),pre=[{ms:[]},...one];
+    one.forEach(a=>one.forEach(b=>{if(a.i<b.i||a.i!==b.i&&a.i%3!==b.i%3)pre.push({ms:[...a.ms,...b.ms]})}));pre.forEach(p=>p.p=sp(p.ms));
+    // p：此層屬於 A；q：鏡像層屬於 A
+    const trace=(m,s,t,p,q)=>{let o=m.Y[t];if(sign[o]&&(sign[o]>0?p:q))o=E[4-m.k][o];o=m.X[o];if(sign[o]&&(sign[o]>0?p:q))o=E[m.k][o];return s.p[o]};
+    const tuples=[],tid=new Map(),uniq=new Map();
+    for(const s of pre)for(const m of raw){const cost=s.ms.length+m.x.length+m.y.length,mix=[],kept=new Set();
+      for(let t=0;t<24;t+=2){let v=[trace(m,s,t,0,0),trace(m,s,t,1,0),trace(m,s,t,0,1),trace(m,s,t,1,1)];
+        if(v[0]===v[1]&&v[0]===v[2]&&v[0]===v[3]){kept.add(v[0]>>1);continue}
+        if(v[0]&1)v=[v[0]^1,v[2]^1,v[1]^1,v[3]^1];const k=v.join();if(!tid.has(k)){tid.set(k,tuples.length);tuples.push(v)}mix.push(tid.get(k))}
+      if(!mix.length)continue;mix.sort((a,b)=>a-b);const key=mix.join(),o=uniq.get(key);
+      if(!o||o.cost>cost)uniq.set(key,{cost,s,m,mix:Uint16Array.from(mix),lost:Uint8Array.from([...Array(12).keys()].filter(i=>!kept.has(i)))})}
+    return C.ek={cells,dir,trace,tuples,turns:pre.slice(1,19),macros:[...uniq.values()].sort((a,b)=>a.cost-b.cost)}}
+
+  function pairEdges(P,starts,opt){
+    const N=P.N,L=N-2,C=puzzle('3'),kit=edgeKit(P),T=kit.tuples,MC=kit.macros;
+    // 每個「邊×方向」由 0 到 L-1 的格子，方向取兩面法向量的外積，轉動時不會改變
+    const line=kit.cells.map((c,o)=>{const lay=C.cells[c].lay,ax=lay.indexOf(1),up=kit.dir[o][ax]>0;
+      return Array.from({length:L},(_,l)=>P.faces[C.cells[c].f].cells.find(q=>P.cells[q].lay.every((v,j)=>v===(j===ax?(up?l+1:L-l):lay[j]===2?N-1:0))))});
+    const read=s=>{const z=new Uint8Array(24*L);line.forEach((cs,o)=>cs.forEach((c,l)=>z[o*L+l]=s[c]*6+s[line[o^1][L-1-l]]));return z};
+    const mid=L%2?(L-1)/2:-1;
+    const best=v=>{let b=0;if(mid>=0){for(let l=0;l<L;l++)if(v[l]===v[mid])b++;return b}for(let l=0;l<L;l++){let c=0;for(let k=0;k<L;k++)if(v[k]===v[l])c++;if(c>b)b=c}return b};
+    const each=z=>Array.from({length:12},(_,i)=>best(z.subarray(2*i*L,2*i*L+L))),total=z=>12*L-each(z).reduce((a,b)=>a+b);
+    const subs=[];for(let m=1;m<(1<<L)-1;m++){const rs=[];for(let i=0;i<L;i++)if(m>>i&1){const e=rs.at(-1);if(e&&e[1]===i-1)e[1]=i;else rs.push([i,i])}
+      if(rs.length<=opt.groups)subs.push({m,rs,cls:Uint8Array.from({length:L},(_,l)=>(m>>l&1)+2*(m>>(L-1-l)&1))})}
+    const val=new Int8Array(T.length),v=new Uint8Array(L);
+    const make=(n,S,M,cost,left)=>()=>{const z=new Uint8Array(24*L);for(let t=0;t<24;t++)for(let l=0;l<L;l++)z[t*L+l]=n.z[kit.trace(M.m,M.s,t,S.cls[l]&1,S.cls[l]>>1)*L+l];
+      const out=m=>({...m,lo:m.lo===2?N-1:0,hi:m.hi===2?N-1:0}),e=k=>S.rs.map(([a,b])=>({a:1,lo:a+1,hi:b+1,k}));
+      return{z,cost,left,prev:n,ms:[...M.s.ms.map(out),...e(M.m.k),...M.m.x.map(out),...e(4-M.m.k),...M.m.y.map(out)]}};
+    const scan=(n,out)=>{const z=n.z,sc=each(z);let worst=1e9;
+      for(const S of subs){
+        for(let i=0;i<T.length;i++){const t=T[i];for(let l=0;l<L;l++)v[l]=z[t[S.cls[l]]*L+l];val[i]=best(v)}
+        const e=2*S.rs.length;for(let i=0;i<MC.length;i++){const M=MC[i];let g=0;for(let j=0;j<M.mix.length;j++)g+=val[M.mix[j]];for(let j=0;j<M.lost.length;j++)g-=sc[M.lost[j]];
+          if(g<1)continue;const cost=n.cost+M.cost+e,left=n.left-g,r=cost+left*opt.weight;if(out.length>=opt.branch&&r>=worst)continue;
+          out.push({cost,left,r,make:make(n,S,M,cost,left)});if(out.length>opt.branch*2){out.sort((a,b)=>a.r-b.r);out.length=opt.branch;worst=out.at(-1).r}}}};
+    // 兩步內擺不到合適位置時，先多轉一個外層再找
+    const nudge=(n,s)=>{const z=new Uint8Array(24*L);for(let t=0;t<24;t++)for(let l=0;l<L;l++)z[t*L+l]=n.z[s.p[t]*L+l];return{z,cost:n.cost+1,left:n.left,prev:n,ms:s.ms.map(m=>({...m,lo:m.lo===2?N-1:0,hi:m.hi===2?N-1:0}))}};
+    const expand=n=>{const out=[];scan(n,out);if(!out.length)for(const s of kit.turns)scan(nudge(n,s),out);return out.sort((a,b)=>a.r-b.r).slice(0,opt.branch)};
+    // 六階以上的偶數階：整條邊翻面的總數必須是偶數，否則最後一定差兩塊
+    const home=new Map();line.forEach((cs,o)=>{const x=P.cells[cs[0]].f*6+P.cells[line[o^1][0]].f;home.set(x,o)});
+    const dead=L%2||L<4?null:n=>{let f=0;const used=new Set();for(let i=0;i<12;i++){const v=n.z.subarray(2*i*L,2*i*L+L),b=best(v);if(b*2<=L)return false;let c=0;for(let l=0;l<L;l++){let k=0;for(let j=0;j<L;j++)if(v[j]===v[l])k++;if(k===b)c=v[l]}
+      const h=home.get(c);if(h===undefined||used.has(h>>1))return false;used.add(h>>1);f^=h&1}return!!f};
+    return beam(starts.map(f=>{const z=read(f.s);return{z,cost:f.cost,left:total(z),prev:null,ms:[],f}}),{expand,width:opt.width,weight:opt.weight,want:opt.want,dead,key:n=>String.fromCharCode(...n.z)})}
+
+  const TUNE={4:[2,12,3,10],5:[2,8,3,8],6:[2.5,5,3,4],7:[2.5,4,3,3]};
+  function solveBig(P,s0,sch,note=()=>{}){
+    for(let t=0;t<4;t++){const[cw,cn,ew,en]=TUNE[P.N],r=reduceBig(P,s0,sch,{axes:[1+t%3?(1+t)%3:1],center:{comm:999,branch:10+4*t,width:cn+2*t,weight:cw+.3*t,want:4,keep:4},edge:{groups:1+(t>1),starts:3+t,branch:10+4*t,width:en+2*t,weight:ew-.4*t,want:3,keep:3},last:200},note);if(r)return r}
+    return null}
+  function reduceBig(P,s0,sch,opt,note){
+    const N=P.N,color=s0.map(c=>sch.indexOf(c));let starts=[color];
+    if(N%2===0){                                                       // 偶數階沒有固定中心，24 種擺法都可以當目標
+      const C=puzzle('3'),spin=[{a:1,lo:0,hi:2,k:1},{a:0,lo:0,hi:2,k:1}],todo=[C.solved],mids=t=>C.faces.map(f=>t[f.cells[4]]),ids=new Set([mids(C.solved).join()]);
+      for(let i=0;i<todo.length;i++)for(const m of spin){const t=apply(C,todo[i],m),k=mids(t).join();if(!ids.has(k)){ids.add(k);todo.push(t)}}
+      starts=todo.map(t=>{const m=mids(t);return color.map(c=>m.indexOf(c))})}
+    const mids=[];
+    for(const axis of N%2?opt.axes:[1]){const kit=centerKit(P,axis);
+      const n0=starts.map((s,tag)=>({s:Uint8Array.from(kit.cen,c=>s[c]),cost:0,tag}));
+      note('正在排上下兩面中心');const a=runCenters(P,kit,kit.A,n0,opt.center).slice(0,opt.center.keep);a.forEach(n=>n.end=n.cost);
+      note('正在排四個側面中心');for(const n of runCenters(P,kit,kit.B,a,opt.center).slice(0,opt.center.keep)){let r=n;while(r.end===undefined)r=r.prev;mids.push({ms:chain(n),tag:n.tag,cost:n.cost,first:r.end})}}
+    // 每組翼塊的排列必須是偶排列，才能只靠配對巨集完成；奇排列先做一次 (r U2)×4 r
+    for(const f of mids){const s=run(P,starts[f.tag],f.ms),from=identify(P,s,[0,1,2,3,4,5]).from;f.fix=[];
+      for(let i=1;i<(N-1)/2;i++)if(parityOf(P,from,p=>p.length===2&&P.cells[p[0]].lay.some(l=>l===i||l===N-1-i)&&P.cells[p[0]].lay.every(l=>l===0||l===N-1||l===i||l===N-1-i))){
+        const r={a:0,lo:N-1-i,hi:N-1-i,k:1},u={a:1,lo:N-1,hi:N-1,k:2};f.fix.push(r,u,r,u,r,u,r,u,r)}
+      f.cost+=f.fix.length;f.s=run(P,s,f.fix)}
+    mids.sort((a,b)=>a.cost-b.cost);
+    note('正在配對邊塊');const done=pairEdges(P,mids.slice(0,opt.edge.starts),opt.edge).slice(0,opt.edge.keep);let best=null;
+    for(const n of done){let r=n;while(r.prev)r=r.prev;const f=r.f,pair=chain(n);let s=run(P,f.s,pair),swap=[];
+      if(N%2===0&&Core.inspect(reduced(P,s)).code==='swap'){const h=N/2,r2={a:0,lo:h,hi:N-2,k:2},U2={a:1,lo:N-1,hi:N-1,k:2};swap=[r2,U2,r2,{a:1,lo:h,hi:N-1,k:2},r2,{a:1,lo:h,hi:N-2,k:2}];s=run(P,s,swap)}
+      const last=solve3(P,s,opt.last);if(!last)continue;const len=n.cost+swap.length+last.length;
+      if(!best||len<best.len)best={len,parts:[['上下兩面中心',f.ms.slice(0,f.first)],['四個側面中心',f.ms.slice(f.first)],['奇偶修正',f.fix],['配對邊塊',pair],['換邊修正',swap],['當成三階還原',last]]}}
+    return best&&best.parts}
+
+  // ---- 五魔方：由底往上逐組放入，最後一層查手法庫 ----
+  // 每組的目標是一塊或一對；在「塊的位置與方向」狀態圖上，用不破壞已完成部分的巨集找最短路
+  const LAST=/*LL*/"F R U2 R' U2' F' | F R U R' U' F' | R' F' U' F U R | R' F' U2' F U2 R | F U2 R U2' R' F' | F U R U' R' F' | R' U' F' U F R | R' U2' F' U2 F R | R U2 R' U R U2 R' | R U R' U R U2' R' | R2 U2 R2' U R2 U2 R2' | R' U2' R U R' U R | R' U2 R U R' U2 R | F U R U R' U2' F' | R' U2' F' U F U R | R U R' U2 R U2 R' | R' U2 R U2 R' U R | R U2' R' U2' R U' R' | R' U' R U2' R' U2' R | R U2 R' U' R U' R' | R2 U2' R2' U' R2 U2' R2' | R' U' R U' R' U2 R | F U2 R U' R' U' F' | R' U' F' U' F U2 R | R' F2' L F L' F R | R' F' L F' L' F2 R | L F R' F R F2' L' | L F2 R' F' R F' L' | L U' R' U L' U' R | L' U2 R U2' L U2 R' | R U R' U' R' F R F' | R U2' R' U2 R' F R F' | F' U2 F U2' F R' F' R | F' U' F U F R' F' R | R' U' F R' F' R U R | R' U2' F R' F' R U2 R | F U2 F R' F' R U2' F' | F U F R' F' R U' F' | F' U' F2 R' F' R2 U' R' | F R' F' R U R U' R' | L F R U R' F' U' L' | F R U' R' F' L' U L | R' F' L' U' L F U R | R' F R F' U' F' U F | F R' F' R U2' R U2 R' | R' U' R' F R F' U R | L F R F' L' F R' F' | F' L F R' F' L' F R | BR' R' F R BR R' F' R | R' U2' R' F R F' U2 R | R' F R F' U2 F' U2' F | L F R' F' L' F R F' | F' L' F R' F' L F R | F U R' F R F' U' F' | R U R2' F R F2' U F | F U2 R' F R F' U2' F' | BR' R' F' R BR R' F R | L F2 R U R' U' F2' L' | L F R U R' U' F' L' | R' F' L' U' L U F R | R' F2' L' U' L U F2 R | F R2 U R' U R U2' R2' F' | F R U R' U R U2' R' F' | F R2 U R2' U R2 U2' R2' F' | F' U2 F R U R' F' U2 F | R' F2' U2' F2 U F2' U F2 R | R' F' U2' F U F' U F R | R' F2' U2' F U F' U F2 R | F' R U2' R' U2 R' F2 R F' | R U R' F' U2 F R U' R' | F R' F2' R U2' R U2 R' F | F R2 U2 R' U' R U' R2' F' | F R U2 R' U' R U' R' F' | F R2 U2 R2' U' R2 U' R2' F' | F' U2' F R U' R' F' U2' F | R' F2' U' F2 U' F2' U2 F2 R | R' F' U' F U' F' U2 F R | R' F2' U' F U' F' U2 F2 R | R' F' U2' F R U R' U R | R' U' F U R U' R' F' R | R' F' R' U2' R F R' U2 R2 | R' U2' R' F R F2' U2 F R | R U2' R2' F R F' R U2 R' | R U2 R2' F R F' R U2' R' | R' U2 R2' U2 R2 U R2' U2 R2' | R U R2' U2 R2 U2 R2' U R | R2' U2 R2' U R2 U2 R2' U2 R' | R U2' R2' U' R2 U2' R2' U2' R | R U2 R2' U' R2 U' R2' U2 R | R U2' R2' U2' R2 U' R2' U2' R | R2 U2' R2 F R2 F' R U2 R2' | R2' U2' R' F R2 F' R' U2 R2 | R' U2' R2 U R2' U R2 U2' R' | R2' U' R2 F R2' U R2 U' F' | R2 U2' R2 F' R2' U2 R2 F R | R' U' R2 U2' R2' U2' R2 U' R' | R' F R U R' U' F' U R | R' U' R U' R' F' U2 F R | R' F' U2' F2 R' F' R U2 R | R U2' R' F R' F' R2 U2 R' | R U2 R' F R' F' R2 U2' R' | F R' F' U' F U R U' F' | F2 U2 F' R F U2' F' R' F' | F U F' U F R U2' R' F' | F' U2' F R' F R F2' U2 F | F' U2 F R' F R F2' U2' F | F R U2 R2' F R F' U2' F' | F2' U2 F R' F2 R F2 U2' F2 | F2 U2 F' R' F2 R F' U2' F2' | R' U2' F2 U2 F2' R F2 U2' F2' | F R F2 U2 F2' R' F2 U2' F2 | F U R' U' F' U F R F' | F R U2 R' F' U' F U' F' | F' U2' F2 R' F' R F' U2 F | F' U2 F2 R' F' R F' U2' F | F U2 F R' F' R2 U2' R' F' | L' R U R' U R U2' R' L | L' R U2' L U L' U R' L | L' R U2 R' U' R U' R' L | L' R U' L U' L' U2 R' L | R' U2' R' DR' R U2 R' DR R2 | R' U2 R' DR' R U2' R' DR R2 | R2' DR R2' U2' R2 DR' R2' U2 R' | R2' DR R2' U2 R2 DR' R2' U2' R' | R U2' R2 DR R2' U2 R2 DR' R2 | R U2 R2 DR R2' U2' R2 DR' R2 | R2' DR' R U2' R' DR R U2 R | R2' DR' R U2 R' DR R U2' R"/*LL*/.split(' | ');
+  function megaKit(P){
+    if(P.mk)return P.mk;const F=Object.fromEntries(P.faces.map((f,i)=>[f.name,i])),near=(a,b)=>a!==b&&dot(P.faces[a].n,P.faces[b].n)>.4;
+    const inv=p=>{const q=new Int16Array(p.length);p.forEach((s,i)=>q[s]=i);return q},mv=(f,k)=>({a:f,lo:1,hi:1,k}),lib=[];
+    const add2=ms=>{const p=permOf(P,ms);lib.push({ms,to:inv(p),cost:ms.length})};
+    for(let f=0;f<12;f++)for(const k of[1,2,3,4])add2([mv(f,k)]);
+    for(let f=0;f<12;f++)for(let g=0;g<12;g++)if(near(f,g))for(const k of[1,2,3,4])for(const j of[1,2,3,4]){add2([mv(f,k),mv(g,j),mv(f,5-k)]);add2([mv(f,k),mv(g,j),mv(f,5-k),mv(g,5-j)])}
+    const piece=(...names)=>{const fs=names.map(n=>F[n]);return P.pieces.findIndex(p=>p.length===fs.length&&p.every(c=>fs.includes(P.cells[c].f)))};
+    const up=['F','R','BR','BL','L'],lo=['DR','DBR','DB','DBL','DL'],at=(a,i)=>a[(i+5)%5];     // lo[i] 位在 up[i] 與 up[i+1] 之間
+    const I=[0,1,2,3,4],stages=[['底面星形',I.map(i=>[piece('D',lo[i])])],['底層角塊與相鄰邊塊',I.map(i=>[piece('D',lo[i],at(lo,i+1)),piece(lo[i],at(lo,i+1))])]];
+    I.forEach(i=>{stages.push(['中段',[[piece(up[i],lo[i])],[piece(up[i],at(lo,i-1))]]],['中段',[[piece(up[i],lo[i]),piece(lo[i],at(lo,i-1),up[i])],[piece(up[i],at(lo,i-1)),piece(lo[i],at(lo,i-1),up[i])]]])});
+    stages.push(['上段',I.map(i=>[piece(up[i],at(up,i+1),lo[i]),piece(up[i],at(up,i+1))])]);
+    const last=LAST.map(t=>parse(P,t)).flatMap(ms=>I.map(r=>ms.map(m=>{const n=P.faces[m.a].name,g=up.includes(n)?up:lo.includes(n)?lo:null;return g?{...m,a:F[at(g,g.indexOf(n)+r)]}:m})))
+      .map(ms=>({ms,to:inv(permOf(P,ms)),cost:ms.length})).sort((a,b)=>a.cost-b.cost);
+    return P.mk={lib,stages,last,up,F,mv,inv}}
+  function solveMega(P,from){
+    const K=megaKit(P),parts=[],home=P.ident;let cur=Int16Array.from(from),solved=[];           // cur[位置]=原本屬於哪一格
+    const run1=ms=>{cur=comp(cur,permOf(P,ms))},where=c=>cur.indexOf(c),emit=(n,ms)=>{const l=parts.at(-1);if(l&&l[0]===n)l[1].push(...ms);else parts.push([n,[...ms]])};
+    // 目標塊以一格的位置代表位置與方向
+    const search=(targets,lib,goalOk)=>{const n=P.n,start=targets.map(t=>where(t)),code=v=>v.reduce((a,b)=>a*n+b,0),goal=code(targets);
+      const dist=new Map([[code(start),0]]),prev=new Map(),bucket=[[start]];
+      for(let d=0;d<bucket.length&&d<60;d++)for(const v of bucket[d]||[]){const c=code(v);if(dist.get(c)!==d)continue;
+        if(goalOk?goalOk(v):c===goal){const ms=[];let x=c;while(prev.has(x)){const[p,m]=prev.get(x);ms.unshift(...m.ms);x=p}return{d,ms}}
+        for(const m of lib){const w=v.map(q=>m.to[q]),e=code(w),D=d+m.cost;if(D<(dist.get(e)??1e9)){dist.set(e,D);prev.set(e,[c,m]);(bucket[D]??=[]).push(w)}}}
+      return null};
+    for(const[name,groups]of K.stages){const todo=groups.map(g=>[...g]);
+      // 中段：先放一條邊，再把另一條邊與角塊成對放入
+      if(name==='中段'&&groups[0].length===2){const done=p=>P.pieces[p].every(c=>cur[c]===c);todo.length=0;todo.push(...groups.filter(g=>!g.every(done)&&!solved.includes(g[0])));if(!todo.length)todo.push(groups[0])}
+      const once=name==='中段';while(todo.length){const lib=K.lib.filter(m=>solved.every(p=>P.pieces[p].every(c=>m.to[c]===c)));let best=null;
+        todo.forEach((g,i)=>{const r=search(g.map(p=>P.pieces[p][0]),lib);if(r&&(!best||r.d<best.r.d))best={r,i}});
+        if(!best)return null;run1(best.r.ms);emit(name,best.r.ms);solved.push(...todo[best.i]);todo.splice(best.i,1);if(once)break}}
+    // 最後一層：邊塊 960 種、角塊 4860 種，先建好轉移表與距離表，再用集束搜尋同時完成
+    if(!K.ll){const ref=n=>P.pieces.filter(p=>p.length===n&&p.some(c=>P.cells[c].f===K.F.U)).map(p=>p[0]);
+      const lib=[1,2,3,4].map(k=>[K.mv(K.F.U,k)]).map(ms=>({ms,to:K.inv(permOf(P,ms)),cost:1})).concat(K.last),M=lib.length;
+      const table=cells=>{const key=v=>String.fromCharCode(...v),ids=new Map([[key(cells),0]]),st=[cells],nx=[];
+        for(let i=0;i<st.length;i++)for(const m of lib){const w=st[i].map(q=>m.to[q]),k=key(w);let id=ids.get(k);if(id===undefined){id=st.length;ids.set(k,id);st.push(w)}nx.push(id)}
+        const N=Uint16Array.from(nx),d=new Uint8Array(st.length).fill(99);d[0]=0;
+        for(let go=true;go;){go=false;for(let i=0;i<st.length;i++)for(let m=0;m<M;m++){const x=lib[m].cost+d[N[i*M+m]];if(x<d[i]){d[i]=x;go=true}}}
+        return{n:st.length,N,d,id:v=>ids.get(key(v))}};
+      K.ll={lib,M,re:ref(2),rc:ref(3)};K.ll.e=table(K.ll.re);K.ll.c=table(K.ll.rc)}
+    const{lib,M,e,c,re,rc}=K.ll,e0=e.id(re.map(where)),c0=c.id(rc.map(where));if(e0===undefined||c0===undefined)return null;
+    const h=(a,b)=>{const x=e.d[a],y=c.d[b];return Math.max(x,y)+.55*Math.min(x,y)},seen=new Uint8Array(e.n*c.n).fill(255);
+    let layer=[{e:e0,c:c0,cost:0}],best=null;
+    for(let r=0;r<14&&layer.length;r++){const next=[];for(const n of layer){if(!n.e&&!n.c){if(!best||n.cost<best.cost)best=n;continue}
+        for(let m=0;m<M;m++){const cost=n.cost+lib[m].cost;if(best&&cost>=best.cost)break;const a=e.N[n.e*M+m],b=c.N[n.c*M+m],k=a*c.n+b;if(seen[k]<=cost)continue;seen[k]=cost;next.push({e:a,c:b,cost,f:cost+h(a,b),prev:n,m})}}
+      next.sort((a,b)=>a.f-b.f);layer=next.slice(0,400)}
+    if(!best)return null;const seq=[];for(let n=best;n.prev;n=n.prev)seq.unshift(...lib[n.m].ms);run1(seq);emit('最後一層',seq);
+    return parts}
+
+  // 統一入口：回傳分段解法 [[階段名稱, 轉動陣列], ...]
+  function solve(P,s,note=()=>{}){
+    const r=inspect(P,s);if(r.code)return null;let parts;
+    if(P.id==='3')parts=[['還原',solve3(P,s.map(c=>r.scheme.indexOf(c)),900)]];
+    else if(P.kind==='cube'&&P.N>3)parts=solveBig(P,s,r.scheme,note);
+    else if(P.kind==='mega'){note('正在逐層排列');parts=solveMega(P,r.from)}
+    else{parts=[['還原',small(P).search(r.from)]];if(P.kind==='pyra'){const tips=pyraTips(P,s);if(tips.length)parts.unshift(['對齊小尖角',tips])}}
+    if(!parts)return null;
+    // 整串合併同軸轉動，再依段落切開
+    const out=[];for(const[n,ms]of parts){if(!ms.length)continue;const l=out.at(-1);if(l&&l[0]===n)l[1].push(...ms);else out.push([n,[...ms]])}
+    for(let i=0;i<out.length;i++){out[i][1]=tidy(P,out[i][1]);const p=out[i-1];if(p&&p[1].length&&out[i][1].length&&p[1].at(-1).a===out[i][1][0].a){
+      const j=tidy(P,[p[1].at(-1),out[i][1][0]]);if(j.length<2){p[1].pop();out[i][1].splice(0,1,...j);out[i][1]=tidy(P,out[i][1])}}}
+    const fin=out.filter(p=>p[1].length),e=run(P,s,fin.flatMap(p=>p[1]));
+    return P.faces.every(f=>f.cells.every(c=>e[c]===e[f.cells[0]]))?fin:null}
+  // 三角錐的小尖角：各自轉到和下面那塊同色
+  function pyraTips(P,s){return P.axes.flatMap((ax,a)=>{const at=l=>P.pieces.find(p=>p.length===3&&P.cells[p[0]].lay[a]===l&&P.cells[p[0]].lay.every((x,j)=>j===a||x===0)),t=at(2),b=at(1),of=(z,p,f)=>z[p.find(c=>P.cells[c].f===f)];
+    for(let k=0;k<3;k++){const m={a,lo:2,hi:2,k},z=k?apply(P,s,m):s;if(t.every(c=>z[c]===of(z,b,P.cells[c].f)))return k?[m]:[]}return[]})}
+  function scramble(P,rnd=Math.random){const L={2:11,3:25,4:42,5:60,6:80,7:100,pyra:11,skewb:11,mega:70}[P.id],ms=[];let last=-1;
+    while(ms.length<L){const a=rnd()*P.axes.length|0;if(a===last)continue;last=a;const o=P.axes[a].order,top=P.axes[a].cuts.length,k=1+(rnd()*(o-1)|0);
+      if(P.kind==='cube'){const w=1+(rnd()*Math.floor(P.N/2)|0),neg=P.N>2&&rnd()<.5;ms.push(neg?{a,lo:0,hi:w-1,k}:{a,lo:top-w+1,hi:top,k})}else ms.push({a,lo:1,hi:top,k})}
+    if(P.kind==='pyra')P.axes.forEach((_,a)=>{const k=rnd()*3|0;if(k)ms.push({a,lo:2,hi:2,k})});return ms}
+
+  return{dot,cross,add,unit,rot,clip,sheet,mean,puzzle,perm,permOf,comp,apply,run,invert,name,parse,tidy,orbits,scheme,identify,inspect,small,reduced,solve3,solveBig,parityOf,twistSum,centerOrbits,edgeKit,megaKit,solveMega,solve,scramble}}
+</script>
+
+<script id="vision">
+// 辨色核心：輸入每格的 RGB，估計燈光後分到各顏色。不依賴頁面，方便單獨測試。
+function colorEngine(){
+  const lin=v=>{v=Math.max(0,Math.min(255,v))/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4},toLin=c=>c.map(lin);
+  const f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116,LW=.55;
+  // 線性 RGB 轉 Lab；亮度權重調低，減少陰影影響
+  const feat=c=>{const x=f((.4124*c[0]+.3576*c[1]+.1805*c[2])/.9505),y=f(.2126*c[0]+.7152*c[1]+.0722*c[2]),z=f((.0193*c[0]+.1192*c[1]+.9505*c[2])/1.089);return[LW*(116*y-16),500*(x-y),200*(y-z)]};
+  const d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2,dist=(a,b)=>Math.sqrt(d2(a,b));
+  // 試不同色溫與曝光，挑讓所有格子最接近標準色的幾組。偏離自然光越多，代價越高
+  function lights(samples,refs,known,keep=1){
+    const R=refs.map(toLin),S=samples.map(c=>feat(toLin(c))),n=S.length,all=[];
+    for(const e of[.25,.33,.44,.58,.76,1,1.25])for(const r of[.75,.87,1,1.15,1.35])for(const b of[.5,.62,.78,1,1.2]){
+      const F=R.map(c=>feat([c[0]*e*r,c[1]*e,c[2]*e*b]));let cost=n*(14*Math.abs(Math.log(r))+9*Math.abs(Math.log(b/.95))+4*Math.abs(Math.log(e/.8)));
+      for(let i=0;i<n;i++){let m=1e9;if(known[i]>=0)m=2*dist(S[i],F[known[i]]);else for(const q of F){const d=dist(S[i],q);if(d<m)m=d}cost+=Math.min(m,70)}
+      all.push({cost,F,gain:[e*r,e,e*b]})}
+    return all.sort((a,b)=>a.cost-b.cost).slice(0,keep)}
+  // 單面即時預覽。learned 是前幾面學到的實際顏色（線性 RGB），有的話只需修正這張的曝光
+  function quick(samples,refs,known,learned){
+    let F;if(learned){const S=samples.map(c=>feat(toLin(c)));let best=1e18;for(const e of[.6,.72,.85,1,1.18,1.4,1.65]){const T=learned.map(c=>feat(c.map(x=>x*e)));let c=samples.length*5*Math.abs(Math.log(e));S.forEach((s,i)=>{c+=known[i]>=0?2*dist(s,T[known[i]]):Math.min(...T.map(q=>dist(s,q)))});if(c<best){best=c;F=T}}}
+    else F=lights(samples,refs,known)[0].F;
+    return samples.map((c,i)=>{if(known[i]>=0)return known[i];const s=feat(toLin(c));let b=0,m=1e9;F.forEach((q,k)=>{const d=d2(s,q);if(d<m){m=d;b=k}});return b})}
+  // 最小成本指派（每種顏色的格數固定）
+  function assign(cost,caps){
+    const n=cost.length,slot=caps.flatMap((c,k)=>Array(c).fill(k)),m=slot.length;if(m<n)return null;
+    const u=new Float64Array(n+1),v=new Float64Array(m+1),p=new Int32Array(m+1),way=new Int32Array(m+1);
+    for(let i=1;i<=n;i++){p[0]=i;let j0=0;const minv=new Float64Array(m+1).fill(1e18),used=new Uint8Array(m+1);
+      do{used[j0]=1;const i0=p[j0];let dl=1e18,j1=0;for(let j=1;j<=m;j++)if(!used[j]){const c=cost[i0-1][slot[j-1]]-u[i0]-v[j];if(c<minv[j]){minv[j]=c;way[j]=j0}if(minv[j]<dl){dl=minv[j];j1=j}}
+        for(let j=0;j<=m;j++)if(used[j]){u[p[j]]+=dl;v[j]-=dl}else minv[j]-=dl;j0=j1}while(p[j0]);
+      do{const j1=way[j0];p[j0]=p[j1];j0=j1}while(j0)}
+    const out=Array(n);for(let j=1;j<=m;j++)if(p[j])out[p[j]-1]=slot[j-1];return out}
+  const median=a=>{a.sort((x,y)=>x-y);const h=a.length>>1;return a.length%2?a[h]:(a[h-1]+a[h])/2};
+  // 整體校正：每種顏色格數固定（還沒拍完時當上限）。shot[i] 是第幾張照片，每張各自修正曝光與偏色
+  function settle(samples,refs,known,shot,caps,starts=3){
+    let best=null;for(const L of lights(samples,refs,known,samples.length>8?starts*4:1).filter((_,i)=>i%4===0)){const r=fit(samples,refs,known,shot,caps,L.gain);if(r&&(!best||r.total<best.total))best=r}return best}
+  function fit(samples,refs,known,shot,caps,start){
+    const n=samples.length,raw=samples.map(toLin),gain={},groups={};shot.forEach((s,i)=>{gain[s]=[1,1,1];(groups[s]??=[]).push(i)});
+    const std=refs.map(toLin).map(c=>c.map((x,k)=>x*start[k]));let base=std.map(c=>[...c]),out=null,cost=null;
+    known.forEach((k,i)=>{if(k>=0)base[k]=base[k].map((x,c)=>Math.sqrt(Math.max(x,.002)*Math.max(raw[i][c],.002)))});
+    for(let t=0;t<8;t++){
+      const F=base.map(feat),S=raw.map((c,i)=>feat(c.map((x,k)=>x*gain[shot[i]][k])));
+      cost=S.map((s,i)=>F.map((q,k)=>known[i]>=0?(k===known[i]?0:1e4):Math.min(dist(s,q),90)));
+      const next=assign(cost.map(r=>r.map(x=>x<1e3?x*x:1e7)),caps);if(!next)return null;
+      const same=out&&next.every((x,i)=>x===out[i]);out=next;if(same&&t>2)break;
+      const by=refs.map(()=>[]);out.forEach((k,i)=>by[k].push(i));
+      base=base.map((c,k)=>{const m=by[k];if(!m.length)return c;const w=m.length/(m.length+1);return c.map((x,ch)=>(1-w)*x+w*median(m.map(i=>raw[i][ch]*gain[shot[i]][ch])))});
+      for(const s in groups){const m=groups[s],w=m.length/(m.length+5),r=[0,1,2].map(ch=>median(m.map(i=>Math.log((base[out[i]][ch]+.004)/(raw[i][ch]+.004))))),y=median([...r]);
+        gain[s]=r.map(x=>Math.exp(Math.max(-.7,Math.min(.7,w*(y+.5*(x-y))))))}}
+    // 校正後仍要像標準色，避免整組顏色互換
+    const F=base.map(feat),Q=std.map(feat);let total=0;out.forEach((k,i)=>total+=known[i]>=0?0:cost[i][k]);total/=n;total+=F.reduce((a,q,k)=>a+Math.min(dist(q,Q[k]),60),0)/F.length*.35;
+    return{colors:out,cost,base,total}}
+  // 結果不合理時的修復：先試把某幾面轉正，再試對調最沒把握的格子。ok(顏色) 回傳是否合理
+  function repair(colors,cost,ok,turns,budget=1500){
+    const end=Date.now()+budget;if(ok(colors))return{colors,turned:[],swapped:0};
+    const T=turns.length,k=T?turns[0].length:1,spin=set=>{const o=[...colors];for(const[f,r]of set)turns[f][r].forEach(([to,from])=>o[to]=colors[from]);return o};
+    const pick=(from,left,set)=>{if(!left){const o=spin(set);return ok(o)?{colors:o,turned:set.map(x=>x[0]),swapped:0}:null}
+      for(let f=from;f<T;f++)for(let r=1;r<k;r++){if(Date.now()>end)return null;const x=pick(f+1,left-1,[...set,[f,r]]);if(x)return x}return null};
+    const r1=pick(0,1,[]);if(r1)return r1;
+    const cand=[];for(let i=0;i<colors.length;i++)for(let j=0;j<i;j++)if(colors[i]!==colors[j]){const d=cost[i][colors[j]]**2+cost[j][colors[i]]**2-cost[i][colors[i]]**2-cost[j][colors[j]]**2;if(d<4e3)cand.push([d,i,j])}
+    cand.sort((a,b)=>a[0]-b[0]);const C=cand.slice(0,70),sw=(o,[,i,j])=>{const z=[...o];[z[i],z[j]]=[z[j],z[i]];return z};
+    for(const c of C){const o=sw(colors,c);if(ok(o))return{colors:o,turned:[],swapped:2}}
+    const two=[];for(let a=0;a<Math.min(45,C.length);a++)for(let b=0;b<a;b++)two.push([C[a][0]+C[b][0],a,b]);two.sort((a,b)=>a[0]-b[0]);
+    for(const[,a,b]of two){if(Date.now()>end)break;const o=sw(sw(colors,C[a]),C[b]);if(ok(o))return{colors:o,turned:[],swapped:4}}
+    for(let q=2;q<=Math.min(T,6);q++){const r=pick(0,q,[]);if(r)return r;if(Date.now()>end)break}
+    return null}
+  return{quick,settle,repair,assign}}
+</script>
+
+<script id="lessons">
+// 教學內容：about 簡介、parts 構造、marks 記號示範、steps 步驟（標題、說明、[公式, 說明]）
+const SUNE=["R U R' U R U2 R'",'翻正頂面角塊'],TPERM=["R U R' U' R' F R2 U' R' U' R U R' F'",'交換右邊兩個角塊'];
+const FLIP=r=>`${r}R2 B2 U2 ${r}L U2 ${r}R' U2 ${r}R U2 F2 ${r}R F2 ${r}L' B2 ${r}R2`;
+const CORNER="把要放的角塊轉到右前上方，它的家就在正下方。重複做這四步，直到角塊歸位：白色朝右要做 1 次，朝上做 3 次，朝前做 5 次。";
+const SUNETXT="看頂層四個角塊有幾個黃色朝上。剛好一個：轉頂層，把它放到左前方。一個都沒有：讓左前角塊的黃色朝左。兩個：讓左前角塊的黃色朝前。做一次公式後再看一次，最多三次就會全黃。";
+const TTXT="看頂層的四個側面，找出兩個角塊顏色相同的那一面，轉到左邊，做一次公式。四面都沒有就先做一次再找。最後轉動頂層對齊。";
+const BIGMARK=[["R",'最右邊一層，正對右面看是順時針'],["R'",'加一撇：逆時針'],["U2",'加 2：轉半圈'],["Rw",'加 w：最外面兩層一起轉'],["2R",'前面加數字：只轉從右邊數來第 2 層']];
+const LESSONS={
+2:{about:'只有角塊，沒有中心也沒有邊塊，所以沒有「固定的顏色」，一開始怎麼拿，全程就怎麼拿。共有 3,674,160 種排列，最多 11 步可以還原，本程式給的就是最少步數。',
+  parts:[['角塊',8]],marks:[["R",'右邊一層，正對右面看是順時針'],["R'",'加一撇：逆時針'],["U2",'加 2：轉半圈'],["F",'前面一層']],
+  steps:[['完成底層',`選一個顏色當底，例如白色。先放好第一個角塊，再找相鄰側面同色的角塊接上去。${CORNER}`,[["R U R' U'",'放角塊（重複做）']]],
+   ['頂面變成同一色',SUNETXT,[SUNE]],['頂層角塊換位',TTXT,[TPERM]]]},
+3:{about:'最經典的魔術方塊。六個中心永遠不會互相換位，所以中心是什麼顏色，那一面最後就是什麼顏色。任何狀態都能在 20 步內還原；下面教的是容易記的「層先法」，步數較多但只要背五條公式。',
+  parts:[['中心',6],['邊塊',12],['角塊',8]],marks:[["R",'右面，正對它看是順時針'],["R'",'加一撇：逆時針'],["U2",'加 2：轉半圈'],["L",'左面，要正對左面看順時針'],["F",'前面'],["D",'下面，要正對底面看順時針']],
+  steps:[['底面十字','先把四個有白色的邊塊轉到黃色中心周圍，像一朵小花。再一個一個處理：轉頂層，讓邊塊側面的顏色對準同色中心，然後把那一面轉半圈，白色就送到底面。',[["F2",'把前面的邊塊送到底面']]],
+   ['底層角塊',CORNER,[["R U R' U'",'放角塊（重複做）']]],
+   ['中層邊塊','在頂層找沒有黃色的邊塊，轉頂層讓它側面的顏色對準前面的中心。再看它頂面的顏色：和右面同色就用往右的公式，和左面同色就用往左的公式。',[["U R U' R' U' F' U F",'往右放'],["U' L' U L U F U' F'",'往左放']]],
+   ['頂面黃色十字','只看頂面的黃色邊塊。橫線（左、右）：做一次。L 形：擺在後方和左方，做兩次。只有中心一點：先做一次，就會變成 L 形，擺好後再做兩次。',[["F R U R' U' F'",'翻正頂面邊塊']]],
+   ['頂面全黃',SUNETXT,[SUNE]],['頂層角塊換位',TTXT,[TPERM]],
+   ['頂層邊塊換位','找出已經整面同色的一面，轉到後面，做一次或兩次。四面都沒有就先做一次再找。最後轉動頂層對齊就完成了。',[["R U' R U R U R U' R' U' R2",'循環前、左、右三個邊塊']]]]},
+4:{about:'偶數階沒有固定中心，要自己決定每一面的顏色。做法叫「降階法」：先把中心和邊塊拼好，讓它看起來像三階，再用三階的方法還原。',
+  parts:[['中心塊',24],['邊塊（兩個一組）',24],['角塊',8]],marks:BIGMARK,
+  steps:[['拼好六面中心','先做相對的兩面（白對黃），再做側面四個。標準配色是：白色在上、綠色在前時，紅色在右。順序錯了最後會解不開。中心快完成時，用右邊的公式只交換上面和前面各一塊，其他中心都不動。',[["2R U 2L' U' 2R' U 2L U'",'交換上面與前面各一塊中心']]],
+   ['把邊塊兩兩配對','上面兩層先轉開，讓同色的兩個邊塊靠在一起；中間的手法把右前方的邊塊翻面；最後把上面兩層轉回來，中心就會恢復。',[["Uw' R U R' F R' F' R Uw",'配對邊塊']]],
+   ['當成三階還原','把拼好的中心看成一塊、每對邊塊看成一塊，只轉外層，用三階的步驟還原。做法請看「三階」的教學。',[]],
+   ['特殊情況：一條邊翻面','三階不可能只有一條邊翻面，但四階會遇到。把那條邊放在頂層前方，做一次就好。',[[FLIP(2),'只翻頂層前方那條邊']]],
+   ['特殊情況：兩條邊互換','最後只剩兩條邊要對調時使用。',[["2R2 U2 2R2 Uw2 2R2 2U2",'交換頂層前、後兩條邊']]]]},
+5:{about:'奇數階的正中心固定不動，配色跟著中心走。同樣用降階法：拼中心、合併邊塊，再當成三階。',
+  parts:[['固定中心',6],['可動中心塊',48],['邊塊（三個一組）',36],['角塊',8]],marks:[...BIGMARK,["3R",'正中間那一層']],
+  steps:[['拼好六面中心','每面要拼成 3×3 的同色方塊。先做白、黃兩面，再做側面四個。收尾時用這兩條公式，一條換斜角的塊，一條換十字的塊，都只動上面和前面。',[["2R U 2L' U' 2R' U 2L U'",'交換斜角位置的中心塊'],["2R U 3L' U' 2R' U 3L U'",'交換十字位置的中心塊']]],
+   ['把邊塊三個一組合併','以正中間那個邊塊的顏色為準，把兩側的邊塊接上去。手法和四階相同：上面幾層轉開、翻右前方的邊塊、再轉回來。',[["Uw' R U R' F R' F' R Uw",'接上一側的邊塊']]],
+   ['當成三階還原','只轉外層，用三階的步驟還原。做法請看「三階」的教學。',[]],
+   ['特殊情況：最後一條邊兩側對調','十一條邊都好了，只剩一條邊的左右兩塊顏色相反。把它放在頂層前方，做一次。',[[FLIP(2),'對調頂層前方那條邊的左右兩塊']]]]},
+6:{about:'和四階一樣沒有固定中心，但每面有 16 個中心塊、每條邊有 4 個邊塊。原理完全相同，只是要重複更多次。',
+  parts:[['中心塊',96],['邊塊（四個一組）',48],['角塊',8]],marks:[...BIGMARK,["3Rw",'最外面三層一起轉']],
+  steps:[['拼好六面中心','先一條一條拼成長條，再併成 4×4。先做相對的兩面，再做側面四個，注意配色順序。收尾用換塊公式，改變數字就能換不同位置的塊。',[["2R U 2L' U' 2R' U 2L U'",'交換靠外側的中心塊'],["3R U 3L' U' 3R' U 3L U'",'交換靠內側的中心塊']]],
+   ['把邊塊四個一組合併','先把中間兩個配成一對，再把外側兩個接上去。',[["3Uw' R U R' F R' F' R 3Uw",'配對中間兩塊'],["Uw' R U R' F R' F' R Uw",'接上外側的塊']]],
+   ['當成三階還原','只轉外層，用三階的步驟還原。做法請看「三階」的教學。',[]],
+   ['特殊情況：一條邊沒對好','把那條邊放在頂層前方。只有外側兩塊相反用第一條，只有內側兩塊相反用第二條，整條翻面用第三條。',[[FLIP(2),'對調外側兩塊'],[FLIP(3),'對調內側兩塊'],[FLIP('2-3'),'整條邊翻面']]],
+   ['特殊情況：兩條邊互換','最後只剩兩條邊要對調時使用。',[["2-3R2 U2 2-3R2 3Uw2 2-3R2 2-3U2",'交換頂層前、後兩條邊']]]]},
+7:{about:'本程式支援的最大方塊，每面有 24 個可動中心塊。方法和五階相同，耐心最重要。',
+  parts:[['固定中心',6],['可動中心塊',144],['邊塊（五個一組）',60],['角塊',8]],marks:[...BIGMARK,["3Rw",'最外面三層一起轉'],["4R",'正中間那一層']],
+  steps:[['拼好六面中心','一條一條拼成 1×5 的長條，再併成 5×5。先做白、黃兩面，再做側面四個。收尾用換塊公式，兩個數字決定要換哪個位置。',[["2R U 2L' U' 2R' U 2L U'",'交換最外圈斜角的塊'],["3R U 3L' U' 3R' U 3L U'",'交換內圈斜角的塊'],["2R U 3L' U' 2R' U 3L U'",'交換斜角旁邊的塊']]],
+   ['把邊塊五個一組合併','以正中間那塊為準，先接內側兩塊，再接外側兩塊。',[["3Uw' R U R' F R' F' R 3Uw",'接上內側的塊'],["Uw' R U R' F R' F' R Uw",'接上外側的塊']]],
+   ['當成三階還原','只轉外層，用三階的步驟還原。做法請看「三階」的教學。',[]],
+   ['特殊情況：最後一條邊沒對好','把那條邊放在頂層前方。外側兩塊相反用第一條，內側兩塊相反用第二條，兩組都相反就兩條都做。',[[FLIP(2),'對調外側兩塊'],[FLIP(3),'對調內側兩塊']]]]},
+pyra:{about:'四個面、四個角。每個角可以只轉小尖角，也可以連同下面一層一起轉。小尖角只會原地轉，不影響其他部分。不算小尖角共有 933,120 種排列，最多 11 步，本程式給的就是最少步數。',
+  parts:[['小尖角',4],['角大塊',4],['邊塊',6]],marks:[["U",'上方的角，兩層一起順時針轉'],["U'",'加一撇：逆時針'],["R",'右下角'],["L",'左下角'],["B",'後方的角'],["u",'小寫：只轉小尖角']],
+  steps:[['對齊小尖角','四個小尖角各自轉到和它下面那塊的顏色一致。',[["u",'只轉上方的小尖角']]],
+   ['對齊四個角大塊','轉動四個角，讓每一面靠近中央的三個三角形變成同一色。角大塊只會原地轉，不會跑到別的位置。這時每一面該是什麼顏色就確定了。',[["L",'轉左下角'],["R'",'轉右下角']]],
+   ['放好底面三條邊','轉動上角，把要放到前面底邊的邊塊帶到前面。如果它在左前方、朝前的顏色和前面同色，用第一條；如果朝前的顏色不對，就把上角轉一下讓它到右前方，用第二條。做完把上角轉回來對齊，再處理下一條邊。',[["R U' R'",'從左前方放到底邊'],["L' U L",'從右前方放到底邊']]],
+   ['最後三條邊','只剩上角周圍的三條邊。要換位置就用前兩條（方向相反）；位置都對、只有兩條翻面就用第三條，讓翻面的兩條在前面左右兩側。最多做兩條公式就完成。',[["R U R' U R U R'",'三條邊循環'],["R U' R' U' R U' R'",'反方向循環'],["R' L R L' U L' U' L",'翻轉前面左右兩條邊']]]]},
+skewb:{about:'外型是方塊，但轉軸在角上：每次都是以一個角為軸，把整整一半轉 120°。共有 3,149,280 種排列，最多 11 步，本程式給的就是最少步數。市面上的記號不統一，這裡用四個角當軸，跟著畫面箭頭轉即可。',
+  parts:[['中心（方形）',6],['角塊',8]],marks:[["F",'右前上方的角，順時針'],["F'",'加一撇：逆時針'],["U",'左後上方的角'],["L",'左前下方的角'],["R",'右後下方的角']],
+  steps:[['完成一整面','選一個中心，例如白色，把四個有白色的角塊轉到它周圍，白色朝同一面，而且相鄰角塊的側面同色。這一步靠觀察，通常只要幾步。完成後把這一面朝下。',[["R L'",'轉動底部的角']]],
+   ['頂層四個角翻正','這四步只會動頂層。四個角都沒朝上時：轉整顆方塊，讓前面兩個角的黃色都朝前，做一次就完成。只有對角兩個朝上時：讓後面那個沒翻正的角，黃色朝正後方，做一次就會變成前一種樣式。',[["F L' U' L",'翻正頂層四個角']]],
+   ['中心歸位','角塊都好了，只剩中心。兩條公式都只動中心：第一條交換上和前、左和後；第二條交換上和右、前和後。轉整顆方塊挑選要交換的位置，最多做三條。',[["F U F' U' L' U' L U",'交換 上↔前、左↔後'],["F U F U' F' R' F' R",'交換 上↔右、前↔後']]]]},
+mega:{about:'十二面體，每面是五邊形，轉一格是 72°。結構和三階一樣有中心、邊塊、角塊，所以會三階就會五魔方，只是中間多了兩層。各品牌的配色不同，請以自己方塊的中心色為準。',
+  parts:[['中心',12],['邊塊',30],['角塊',20]],marks:[["R",'右面順時針轉一格'],["R'",'逆時針一格'],["U2",'順時針兩格'],["U2'",'逆時針兩格'],["BR",'右後面'],["DR",'右下面']],
+  steps:[['底面星形','和三階的十字相同，把底面的五條邊接到中心周圍，側面顏色也要對準。',[["F2",'轉動前面兩格']]],
+   ['底層角塊與第二層邊塊','和三階一樣：角塊用四步手法重複放入，邊塊用往右或往左的公式。',[["R U R' U'",'放角塊（重複做）'],["U R U' R' U' F' U F",'邊塊往右放'],["U' L' U L U F U' F'",'邊塊往左放']]],
+   ['一路往上填滿','中段沒有新公式。換一個面當「頂面」，用同樣的手法把邊塊和角塊一組一組放進去，直到只剩最上面一層。',[["R U R' U'",'放角塊（重複做）']]],
+   ['頂面星形','公式和三階相同，先數頂面有幾條邊沒翻正。兩條而且隔一條：放在前面和右後面，做一次就完成。兩條相鄰：放在前面和右面，做一次會變成上一種。四條：把唯一翻正的那條放在左後面，做一次也會變成第一種。',[["F R U R' U' F'",'翻正頂面邊塊']]],
+   ['頂層邊塊換位','這條公式只循環右、右後、左後三條邊，前和左不動。讓已經對齊的兩條邊放在前面和左面，做一次或兩次；沒有相鄰的兩條就先做一次再找。',[["R U R' U R U2' R'",'循環後方三條邊']]],
+   ['頂層角塊換位','循環左、右、右後三個角塊，右前和正後方的角不動。先不管方向，只要位置對。最多做三次。',[["L F R' F' L' F R F'",'循環三個角塊']]],
+   ['頂層角塊翻正','把沒翻正的角塊放在右前方。頂面顏色朝右就把這四步做 2 次，朝前就做 4 次。然後只轉頂層，把下一個角塊帶到右前方繼續。過程中下面會暫時亂掉，全部翻正後就會恢復。',[["R' DR' R DR R' DR' R DR",'翻轉右前方角塊（四步做兩次）']]]]}
+};
+</script>
+
+<script id="app">
+(function(){
+'use strict';
+const oops=(where,e)=>window.showErr&&window.showErr(where,e),$=i=>document.getElementById(i),E=puzzleEngine(cubeSolver()),{dot,cross,add,unit,rot}=E;
+const PUZZLES=[['2','二階'],['3','三階'],['4','四階'],['5','五階'],['6','六階'],['7','七階'],['pyra','三角錐'],['mega','五魔方'],['skewb','斜轉方塊']],NAMES=Object.fromEntries(PUZZLES);
+const SIX=[['白','#f6f5f0'],['紅','#c4122f',1],['綠','#0a9a4a',1],['黃','#ffd500'],['橘','#ff7a1a'],['藍','#1450b8',1]];
+const COLORS={cube:SIX,skewb:SIX,pyra:[SIX[2],SIX[5],SIX[1],SIX[3]],
+  mega:[SIX[0],['綠','#0b8a3e',1],['紅','#c4122f',1],['藍','#1450b8',1],['黃','#ffd500'],['紫','#7a2aa8',1],['米','#efe3a4'],['粉','#ff9ac1'],['淺綠','#8edb3c'],['橘','#ff7a1a'],['淺藍','#7cc8f2'],['灰','#8d9196',1]]};
+const BLANK=['空','#5d5d59',1];
+const FN={U:'上面',R:'右面',F:'前面',D:'下面',L:'左面',B:'後面',BR:'右後面',BL:'左後面',DR:'右下面',DBR:'右後下面',DB:'後下面',DBL:'左後下面',DL:'左下面'};
+const CORNER={pyra:{U:'上方的角',L:'左下角',R:'右下角',B:'後方的角'},skewb:{F:'右前上方的角',U:'左後上方的角',L:'左前下方的角',R:'右後下方的角'}};
+const ORDER={cube:'UFRBLD'.split(''),skewb:'UFRBLD'.split(''),pyra:'FRLD'.split(''),mega:['U','F','R','BR','BL','L','DR','DBR','DB','DBL','DL','D']};
+const PLAYI='M5 3v14l12-7z';
+
+// ---- 狀態：每種魔方各自保留進度 ----
+let S={id:'3',tab:'solve',paint:0,speed:1,face:{},tracks:{},text:''},demo=null,hist={},anim=null,playing=false,timer=0,busy=null,note='',P=E.puzzle('3'),shown=new WeakMap();
+const col=(k=P.kind)=>COLORS[k],track=()=>S.tab==='learn'&&demo?demo:S.tracks[S.id];
+const at=t=>{const c=shown.get(t);if(c&&c.pos===t.pos&&c.base===t.base&&c.sol===t.sol)return c.s;
+  const s=c&&c.base===t.base&&c.sol===t.sol&&c.pos===t.pos-1?E.apply(P,c.s,t.sol[t.pos-1]):E.run(P,t.base,t.sol.slice(0,t.pos));shown.set(t,{pos:t.pos,base:t.base,sol:t.sol,s});return s};
+const fresh=(base,sol=[],parts=[])=>({base,sol,parts,pos:0}),mine=()=>S.tracks[S.id],cur=()=>at(mine());
+const store=()=>{try{localStorage.setItem('cube-lab-v1',JSON.stringify(S))}catch{}};
+const filling=()=>S.tab==='solve'&&!mine().sol.length;
+const remember=()=>{const h=hist[S.id]??=[],t=mine();h.push(JSON.stringify(t));if(h.length>100)h.shift()};
+function edit(base,why='',own=mine().own){remember();stopPlay();cancel();S.tracks[S.id]={...fresh(base),own:!!own};note=why;ui()}
+const fixed=c=>(P.kind==='mega'||P.kind==='cube'&&P.N%2===1)&&P.pieces[P.cells[c].piece].length===1&&Math.hypot(P.cells[c].x,P.cells[c].y)<1e-6;
+const plain=(s=cur())=>{const out=P.solved.slice(),sch=E.scheme(P,s);return sch&&(P.kind==='mega'||P.N%2)?out.map(f=>sch[f]):out};
+
+// ---- 求解工作執行緒；不支援時退回主執行緒 ----
+let worker=null,jobId=0;
+function boot(){try{const src=`${cubeSolver}\n${puzzleEngine}\nconst E=puzzleEngine(cubeSolver());onmessage=e=>{const{job,id,s}=e.data;try{postMessage({job,parts:E.solve(E.puzzle(id),s,n=>postMessage({job,note:n}))})}catch(x){postMessage({job,parts:null})}}`;
+  worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));worker.onmessage=e=>reply(e.data);
+  worker.onerror=()=>{worker=null;if(busy)local()}}catch{worker=null}}
+const local=()=>setTimeout(()=>{if(busy)reply({job:busy.job,parts:E.solve(P,busy.s)})},40);
+function cancel(){if(!busy)return;clearInterval(busy.tick);busy=null;if(worker){worker.terminate();boot()}}
+function reply(d){if(!busy||d.job!==busy.job)return;if(d.note){busy.note=d.note;ui();return}
+  const{id,t0,tick,asked}=busy;clearInterval(tick);busy=null;
+  if(!d.parts){note='這次沒有找到解法，請再按一次「開始求解」。';ui();return}
+  const sol=d.parts.flatMap(p=>p[1]),t=S.tracks[id];S.tracks[id]={...fresh(at(t),sol,d.parts.map(p=>[p[0],p[1].length])),own:t.own};
+  note=sol.length?`找到 ${sol.length} 步的解法，花了 ${((Date.now()-t0)/1000).toFixed(1)} 秒。按「播放」看示範，或用「下一步」跟著轉。`:'這顆已經完成了。';if(S.tab==='solve'){look();autoView()}ui();if(asked)toStage()}
+function solve(e){if(busy){cancel();note='已停止求解。';ui();return}finish();stopPlay();const s=cur();if(E.inspect(P,s).code)return;
+  S.tracks[S.id]={...fresh(s),own:mine().own};look();busy={job:++jobId,id:S.id,s,t0:Date.now(),note:'正在尋找解法',asked:!!e};busy.tick=setInterval(ui,1000);ui();
+  if(worker)worker.postMessage({job:busy.job,id:S.id,s});else local()}
+
+// 窄螢幕上下排列時，把示範區捲進畫面
+const toStage=()=>{if(innerWidth<=900)document.querySelector('.stage').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+
+// ---- 視角 ----
+const cv=$('cube'),g=cv.getContext('2d'),HOME=[-.62,.5];let hits=[],wrong=new Set(),spotAt=-1,view=[...HOME],goal=null,W=0,H=0,dirty=true;
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+function look(v=HOME){goal=[v[0]+Math.round((view[0]-v[0])/(2*Math.PI))*2*Math.PI,v[1]];if(calm.matches){view=goal;goal=null}dirty=true;
+  const b=Math.cos(v[0]-HOME[0])<0;$('flip').setAttribute('aria-pressed',b);$('flip').textContent=b?'看正面':'看背面'}
+const front=n=>Math.abs(n[1])>.95?[0,1.2*Math.sign(n[1])]:[-Math.atan2(n[0],n[2])-.24,Math.max(-.7,Math.min(.75,Math.asin(n[1])+.22))];   // 填色時幾乎正對那一面
+const facing=n=>Math.abs(n[1])>.95?[0,1.15*Math.sign(n[1])]:[-Math.atan2(n[0],n[2])-.3,Math.max(-.75,Math.min(.8,Math.asin(n[1])+.28))];
+const eyeOf=([y,p])=>{const D=P.radius*5.4,c=Math.cos(p);return[-Math.sin(y)*c*D,Math.sin(p)*D,Math.cos(y)*c*D]};
+
+// ---- 繪圖：每一層切片都是凸多面體，由遠到近畫切面與朝向鏡頭的格子 ----
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),LIGHT=unit([.35,.8,.55]);
+function inset(pts,d){const n=pts.length,c=[0,1].map(k=>pts.reduce((a,p)=>a+p[k],0)/n),L=pts.map((p,i)=>{const q=pts[(i+1)%n],e=[q[0]-p[0],q[1]-p[1]],l=Math.hypot(...e);let m=[-e[1]/l,e[0]/l],o=m[0]*p[0]+m[1]*p[1];if(m[0]*c[0]+m[1]*c[1]<o){m=[-m[0],-m[1]];o=-o}return[m,o+d]});
+  return L.map(([a,x],i)=>{const[b,y]=L[(i+n-1)%n],D=a[0]*b[1]-a[1]*b[0];return[(x*b[1]-a[1]*y)/D,(a[0]*y-x*b[0])/D]})}
+const rounded=(p,r)=>p.flatMap((c,i)=>{const go=q=>{const d=[q[0]-c[0],q[1]-c[1]],l=Math.hypot(...d),t=Math.min(r,l*.45)/l;return[c[0]+d[0]*t,c[1]+d[1]*t]},a=go(p[(i+p.length-1)%p.length]),b=go(p[(i+1)%p.length]);
+  return[0,.25,.5,.75,1].map(t=>[0,1].map(k=>(1-t)**2*a[k]+2*t*(1-t)*c[k]+t*t*b[k]))});
+function shape(P){if(P.shaped)return;P.shaped=true;P.cells.forEach(c=>{const f=P.faces[c.f];c.flat=c.poly.map(q=>{const v=add(q,f.mid,-1);return[dot(v,f.right),dot(v,f.up)]});
+    const area=Math.abs(c.flat.reduce((a,p,i)=>{const q=c.flat[(i+1)%c.flat.length];return a+p[0]*q[1]-q[0]*p[1]},0))/2,e=Math.sqrt(area);c.r=e*.075;c.in=inset(c.flat,e*(P.kind==='skewb'?.07:.05)+c.r);c.tile=rounded(inset(c.flat,e*(P.kind==='skewb'?.07:.055)),e*.2).map(([x,y])=>add(add(add(f.mid,f.right,x),f.up,y),f.n,.012))});
+  P.axes.forEach(a=>{const top=Math.max(...P.faces.flatMap(f=>f.poly.map(q=>dot(q,a.v)))),low=Math.min(...P.faces.flatMap(f=>f.poly.map(q=>dot(q,a.v))));a.edge=[low,...a.cuts,top]})}
+const section=(a,t)=>{let p=E.sheet(P.axes[a].v,t);for(const f of P.faces)if(p)p=E.clip(p,f.n,1,true);return p};
+function draw(){
+  const t=track();if(!t)return;const s=at(t),C=col(),[yaw,pitch]=view,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),R=P.radius,D=R*5.4,eye=eyeOf(view);
+  const fill=filling();let scale=Math.min(W,H)/(2*R)*(P.kind==='pyra'?.98:.93)*D,ox=W/2,oy=H/2;
+  const pt=v=>{const x=v[0]*cy+v[2]*sy,z=-v[0]*sy+v[2]*cy,k=scale/(D-v[1]*sp-z*cp);return[ox+x*k,oy-(v[1]*cp-z*sp)*k]};
+  // 填色時放大到填滿可用空間；三角錐重心偏低，一律以外框置中
+  if(fill||P.kind==='pyra'){const box=()=>{const q=P.faces.flatMap(f=>f.poly.map(pt)),e=k=>{const a=q.map(p=>p[k]);return[Math.min(...a),Math.max(...a)]};return[e(0),e(1)]};
+    if(fill){const[a,b]=box();scale*=Math.min(W/(a[1]-a[0]),H/(b[1]-b[0]))*.95}const[a,b]=box();ox+=W/2-(a[0]+a[1])/2;oy+=H/2-(b[0]+b[1])/2}
+  const path=pts=>{g.beginPath();pts.forEach((p,i)=>{const q=pt(p);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.closePath()};
+  const dpr=cv.width/W;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);g.lineJoin='round';g.lineCap='round';
+  const low=Math.min(...P.faces.flatMap(f=>f.poly.map(q=>q[1])));hits=[];
+  if(pitch>.05&&!fill){const y=low-R*.2,b=P.faces.find(f=>f.n[1]<-.95).poly.map(q=>[q[0]*(P.kind==='mega'?1.5:P.kind==='pyra'?.8:1.02)-R*.1,y,q[2]*(P.kind==='mega'?1.5:P.kind==='pyra'?.8:1.02)-R*.08]);path(b);g.fillStyle='rgba(0,0,0,.17)';g.fill()}
+  const base=rgb('#'+getComputedStyle(cv).color.match(/\d+/g).slice(0,3).map(x=>(+x).toString(16).padStart(2,'0')).join('')).map(k=>k+14);
+  const m=anim?anim.m:{a:0,lo:0,hi:99,k:0},ax=P.axes[m.a],v=ax.v,o=ax.order,turn=anim?-(m.k>o/2?m.k-o:m.k)*2*Math.PI/o*anim.p:0,ea=dot(eye,v),last=ax.cuts.length;
+  const slabs=turn?[[0,m.lo-1],[m.lo,Math.min(m.hi,last)],[m.hi+1,last]].filter(([a,b])=>a<=b):[[0,last]];
+  const far=([a,b])=>ea<ax.edge[a]?ax.edge[a]-ea:ea>ax.edge[b+1]?ea-ax.edge[b+1]:0;slabs.sort((a,b)=>far(b)-far(a));
+  const shade=(c,n)=>{const l=.7+.36*Math.max(0,dot(n,LIGHT));return`rgb(${c.map(k=>Math.min(255,k*l)|0)})`},per=scale/D,rim=Math.max(2,per*R*.03);
+  for(const[a,b]of slabs){const th=turn&&a===m.lo?turn:0,q=th?x=>rot(x,v,th):x=>x,e=th?rot(eye,v,-th):eye;
+    if(turn)for(const[t,d,on]of[[ax.edge[a],-1,a>0],[ax.edge[b+1],1,b<last]])if(on&&d*(dot(e,v)-t)>0){const cap=section(m.a,t);if(cap){path(cap.map(q));g.fillStyle=g.strokeStyle=shade(base,q(v).map(x=>x*d));g.lineWidth=1;g.fill();g.stroke()}}
+    P.faces.forEach(f=>{if(dot(add(e,f.mid,-1),f.n)<=0)return;const n=q(f.n),pl=shade(base,n);
+      for(const i of f.cells){const c=P.cells[i];if(turn&&(c.lay[m.a]<a||c.lay[m.a]>b))continue;path(c.poly.map(q));g.fillStyle=g.strokeStyle=pl;g.lineWidth=rim;g.fill();g.stroke()}
+      for(const i of f.cells){const c=P.cells[i];if(turn&&(c.lay[m.a]<a||c.lay[m.a]>b))continue;path(c.tile.map(q));g.fillStyle=shade(rgb((C[s[i]]||BLANK)[1]),n);g.fill();
+        if(!fill)continue;if(!turn)hits.push([i,c.poly.map(pt)]);
+        const spot=(x,y)=>pt(q(add(add(add(f.mid,f.right,c.x+x),f.up,c.y+y),f.n,.02))),ink=(C[s[i]]||BLANK)[2]?'#fff':'#111';
+        if(wrong.has(i)){const r=Math.min(...c.in.map(v=>Math.hypot(v[0]-c.x,v[1]-c.y)))*.55;g.strokeStyle=ink;g.lineWidth=Math.max(2,r*per*.3);g.beginPath();for(const k of[1,-1]){g.moveTo(...spot(-r,-r*k));g.lineTo(...spot(r,r*k))}g.stroke()}
+        if(i===spotAt&&document.activeElement===cv){path(c.tile.map(q));g.strokeStyle=ink;g.lineWidth=3;g.stroke()}}})}
+  if(!anim&&!busy&&t.pos<t.sol.length)arrow(t.sol[t.pos],eye,pt,per)}
+// 要轉的那一層在表面上繞一圈的折線；回傳看得見的一段
+function band(m,eye){const x=P.axes[m.a],lo=x.edge[m.lo],hi=x.edge[Math.min(m.hi,x.cuts.length)+1],pts=section(m.a,(lo+hi)/2);if(!pts)return null;
+  const c=E.mean(pts),cw=dot(cross(add(pts[0],c,-1),add(pts[1],c,-1)),x.v)<0,r=cw===(m.k<=x.order/2)?pts:[...pts].reverse(),n=r.length;
+  const see=r.map((p,i)=>{const q=r[(i+1)%n],h=add(p,add(q,p,-1),.5),f=P.faces.reduce((b,f)=>dot(f.n,h)>dot(b.n,h)?f:b);return dot(f.n,unit(add(eye,h,-1)))>.16}),len=r.map((p,i)=>Math.hypot(...add(r[(i+1)%n],p,-1))),all=len.reduce((a,b)=>a+b);
+  if(see.every(Boolean))return{line:r.slice(0,Math.ceil(n*.6)+1),part:1};
+  let best=null;for(let i=0;i<n;i++)if(see[i]&&!see[(i+n-1)%n]){const line=[r[i]];let l=0;for(let j=i;see[j%n];j++){line.push(r[(j+1)%n]);l+=len[j%n]}if(!best||l>best.l)best={line,l,part:l/all}}
+  return best}
+function arrow(m,eye,pt,per){const b=band(m,eye);let pts;
+  if(b&&b.part>.15)pts=b.line.map(p=>pt(p.map(x=>x*1.03)));
+  else{const x=P.axes[m.a],f=P.faces.find(f=>dot(f.n,x.v)>.95);if(!f||dot(add(eye,f.mid,-1),f.n)<=0)return;const d=m.k<=x.order/2?-1:1;pts=Array.from({length:25},(_,i)=>{const a=d*i/24*4.4;return pt(add(add(add(f.mid,f.up,f.size*.42*Math.cos(a)),f.right,-f.size*.42*Math.sin(a)),f.n,.05))})}
+  const seg=pts.slice(1).map((p,i)=>Math.hypot(p[0]-pts[i][0],p[1]-pts[i][1])),L=seg.reduce((a,b)=>a+b),cut=(from,to)=>{const o=[];let d=0;seg.forEach((l,i)=>{const a=pts[i],b=pts[i+1],P=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],s=(from-d)/l,e=(to-d)/l;if(e>0&&s<1){if(!o.length)o.push(P(Math.max(0,s)));o.push(P(Math.min(1,e)))}d+=l});return o};
+  const w=Math.max(5,Math.min(11,per*P.radius*.06)),head=w*2.6,body=cut(L*.08,L*.9-head),tip=cut(L*.08,L*.9);if(body.length<2)return;
+  const z=tip.at(-1),y=body.at(-1),a=Math.atan2(z[1]-y[1],z[0]-y[0]),tri=[[z[0],z[1]],[y[0]-Math.sin(a)*w*1.5,y[1]+Math.cos(a)*w*1.5],[y[0]+Math.sin(a)*w*1.5,y[1]-Math.cos(a)*w*1.5]];
+  for(const[c,k]of[['#111',w+5],['#fff',w]]){g.strokeStyle=g.fillStyle=c;g.lineWidth=k;g.lineCap='butt';g.beginPath();body.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.stroke();g.beginPath();tri.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fill();if(c==='#111'){g.lineWidth=5;g.stroke()}}}
+// 下一步的那一層看不見時才自動轉視角
+function autoView(){const t=track();if(!t||t.pos>=t.sol.length)return;const m=t.sol[t.pos],x=P.axes[m.a],ok=v=>{const b=band(m,eyeOf(v));return b&&b.part>.24};if(ok(goal||view))return;look(ok(HOME)?HOME:facing(x.v))}
+function frame(now){
+  try{paintFrame(now)}catch(e){oops('繪圖',e);if(anim)finish()}
+  requestAnimationFrame(frame)}
+function paintFrame(now){
+  if(anim){const q=Math.min(1,(now-anim.t0)/anim.ms);anim.p=q<.5?2*q*q:1-2*(1-q)*(1-q);dirty=true;if(q>=1)finish()}
+  if(goal){const dx=goal[0]-view[0],dy=goal[1]-view[1];view=[view[0]+dx*.16,view[1]+dy*.16];if(Math.abs(dx)+Math.abs(dy)<.004){view=goal;goal=null}dirty=true}
+  if(scan){if(W)drawScan(now)}else if(dirty&&W){dirty=false;draw()}
+}
+const ro=new ResizeObserver(()=>{W=cv.clientWidth;H=cv.clientHeight;const r=Math.min(devicePixelRatio||1,2);cv.width=W*r;cv.height=H*r;dirty=true;if(W&&!scan)draw()});
+new MutationObserver(()=>dirty=true).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>dirty=true);
+let drag=null,scan=null;
+const inside=(p,x,y)=>{let r=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[a,b]=p[i],[c,d]=p[j];if(b>y!==d>y&&x<(c-a)*(y-b)/(d-b)+a)r=!r}return r};
+const cellAt=e=>{if(!filling()||busy||anim)return-1;const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*W/b.width,y=(e.clientY-b.top)*H/b.height;return hits.find(h=>inside(h[1],x,y))?.[0]??-1};
+let brush=null;
+cv.addEventListener('pointerdown',e=>{if(e.button)return;if(scan){scanDown(e);return}const i=cellAt(e);cv.setPointerCapture(e.pointerId);if(i>=0){goal=null;begin1();dab(i);return}drag=[e.clientX,e.clientY,...view];goal=null});
+cv.addEventListener('pointermove',e=>{if(scan){scanMove(e);return}if(brush){const i=cellAt(e);if(i>=0&&!fixed(i))dab(i);return}if(!drag){cv.style.cursor=cellAt(e)>=0?'pointer':'';return}
+  view=[drag[2]+(e.clientX-drag[0])*.01,Math.max(-1.45,Math.min(1.45,drag[3]+(e.clientY-drag[1])*.01))];dirty=true});
+for(const t of['pointerup','pointercancel'])cv.addEventListener(t,e=>{if(scan){fingers.delete(e.pointerId);return}if(brush)endStroke();else if(drag&&filling()){const e=eyeOf(view);S.face[S.id]=P.faces.reduce((b,f,i)=>dot(f.n,e)>dot(P.faces[b].n,e)?i:b,0);ui()}drag=null});
+
+// ---- 轉動與播放 ----
+// 名稱、每一步總毫秒數（停頓＋轉動）、轉動本身的毫秒數
+const SPEED=[['慢',8000,1500],['中',6000,1200],['快',2000,600]];
+const turnMs=m=>{const o=P.axes[m.a].order;return SPEED[S.speed][2]*(Math.min(m.k,o-m.k)>1?1.35:1)};
+function finish(){if(!anim)return;const d=anim.done;anim=null;dirty=true;d()}
+function turn(m,done){finish();if(calm.matches){done();return}anim={m,p:0,t0:performance.now(),ms:turnMs(m),done};dirty=true}
+function forward(){finish();const t=track();if(t.pos>=t.sol.length)return;turn(t.sol[t.pos],()=>{t.pos++;autoView();step();if(playing)queue()})}
+function backward(){finish();stopPlay();const t=track();if(t.pos<1)return;turn(E.invert(P,t.sol[t.pos-1]),()=>{t.pos--;autoView();step()})}
+function queue(first){clearTimeout(timer);const t=track();if(t.pos>=t.sol.length){stopPlay();step();return}
+  const rest=SPEED[S.speed][1]-(calm.matches?0:turnMs(t.sol[t.pos]));timer=setTimeout(()=>playing&&forward(),first?Math.min(1200,rest):rest)}
+function stopPlay(){playing=false;clearTimeout(timer)}
+function jump(p){finish();stopPlay();track().pos=p;autoView();step()}
+function start(){const t=track();finish();if(t.pos>=t.sol.length)t.pos=0;playing=true;autoView();step();queue(true)}
+$('play').onclick=()=>{if(playing){stopPlay();step()}else start()};
+$('next').onclick=()=>{stopPlay();forward()};$('prev').onclick=backward;$('first').onclick=()=>jump(0);$('last').onclick=()=>jump(track().sol.length);
+$('flip').onclick=()=>look($('flip').getAttribute('aria-pressed')==='true'?HOME:[HOME[0]+Math.PI,-.5]);
+$('copy').onclick=async()=>{const t=track();let i=0;const text=(t.parts.length?t.parts:[['',t.sol.length]]).map(([n,c])=>(n?n+'：':'')+t.sol.slice(i,i+=c).map(m=>E.name(P,m)).join(' ')).join('\n');let ok=true;try{await navigator.clipboard.writeText(text)}catch{ok=false}
+  $('copy').textContent=ok?'已複製':'無法複製';setTimeout(()=>$('copy').textContent='複製解法',1500)};
+$('steps').onclick=e=>{const b=e.target.closest('button');if(b)jump(+b.dataset.i)};$('parts').onclick=$('steps').onclick;
+document.querySelector('.speed').innerHTML=SPEED.map((s,i)=>`<button data-i="${i}" aria-label="${s[0]}速，每步 ${s[1]/1000} 秒">${s[0]} ${s[1]/1000}秒</button>`).join('');
+document.querySelector('.speed').onclick=e=>{const b=e.target.closest('button');if(b){S.speed=+b.dataset.i;step();if(playing&&!anim)queue(true)}};
+
+// ---- 把轉動說成白話 ----
+function words(m){const x=P.axes[m.a],o=x.order,neg=m.k>o/2,n=Math.min(m.k,o-m.k),way=neg?'逆時針':'順時針';
+  if(P.kind==='mega')return[`${FN[x.name]}${way}轉 ${n} 格`,`正對${FN[x.name]}看，${way} ${n*72}°`];
+  if(P.kind==='pyra'){const c=CORNER.pyra[x.name];return m.lo===2?[`${c}：只轉小尖角`,`正對那個角看，${way} 120°`]:[`${c}${way}轉`,`連小尖角共兩層一起轉，正對那個角看，${way} 120°`]}
+  if(P.kind==='skewb'){const c=CORNER.skewb[x.name];return[`${c}${way}轉`,`握住那個角所在的一半，正對那個角看，${way} 120°`]}
+  const top=P.N-1,inner=m.lo>0&&m.hi<top,low=m.lo===0||inner&&m.lo+m.hi<top,a=low?m.lo+1:P.N-m.hi,b=low?m.hi+1:P.N-m.lo,side=[['右','左'],['上','下'],['前','後']][m.a][+low];
+  const dir=m.k===2?'轉半圈':[['往上轉','往下轉'],['往左轉','往右轉'],['順時針轉','逆時針轉']][m.a][m.k===1?0:1],one=[['右排','左排'],['上層','下層'],['前層','後層']][m.a][+low];
+  const what=a===1?(b===1?one:`${side}${m.a===0?'邊':'面'} ${b} 層一起`):P.N%2&&a===b&&a===(P.N+1)/2?['左右','上下','前後'][m.a]+'正中間那層':`${side}${m.a===0?'邊':'面'}數來第 ${a===b?a:a+' 到 '+b} 層`;
+  return[what+(a===1?'':' ')+dir,m.a===2&&m.k!==2?'方向以從前面看為準':a===1&&b===1?`正對${side}面看，${m.k===2?'轉 180°':(m.k===1)!==low?'順時針 90°':'逆時針 90°'}`:m.k===2?'轉 180°':'轉 90°，其他層不動']}
+
+// ---- 填色 ----
+const svgPts=(p,k=1)=>p.map(([x,y])=>(x*k).toFixed(3)+','+(-y*k).toFixed(3)).join(' ');
+const faceIdx=()=>S.face[S.id]??P.faces.findIndex(f=>f.name===ORDER[P.kind][0]);
+function faceBox(f){const q=f.poly.map(p=>{const v=add(p,f.mid,-1);return[dot(v,f.right),dot(v,f.up)]}),x=q.map(p=>p[0]),y=q.map(p=>-p[1]),d=f.size*.04,l=Math.min(...x)-d,t=Math.min(...y)-d;return{q,box:[l,t,Math.max(...x)-l+d,Math.max(...y)-t+d].map(v=>v.toFixed(3)).join(' '),d}}
+const full=(i,s=cur())=>P.faces[i].cells.every(c=>s[c]>=0),first=()=>P.faces.findIndex(f=>f.name===ORDER[P.kind][0]);
+let centerEdit=false;
+// 一筆：從按下到放開，復原時整筆一起退回
+function begin1(){finish();brush={before:JSON.stringify(mine()),was:P.faces.map((_,i)=>full(i)),hit:false,note:''};note=''}
+function dab(i){const c=S.paint,s=[...cur()];if(s[i]===c)return;
+  if(fixed(i)){if(!centerEdit){brush.note='中心不用填，它決定那一面最後的顏色。如果你的配色不同，請按「改中心色」再點中心。';return}
+    const j=P.cells.findIndex((x,k)=>fixed(k)&&s[k]===c);if(j>=0)s[j]=s[i]}
+  s[i]=c;brush.hit=true;if(!fixed(i))delete shots()[i];S.tracks[S.id]={...fresh(s),own:true};ui()}
+function endStroke(){const b=brush;brush=null;note=b.note;if(!b.hit){ui();return}(hist[S.id]??=[]).push(b.before);if(hist[S.id].length>100)hist[S.id].shift();
+  const s=cur(),r=E.inspect(P,s),order=ORDER[P.kind].map(n=>P.faces.findIndex(f=>f.name===n));
+  if(!s.includes(-1)){if(r.cells.length&&r.code!=='blank'){const bad=order.find(i=>P.faces[i].cells.some(c=>r.cells.includes(c)));if(!P.faces[faceIdx()].cells.some(c=>r.cells.includes(c)))showFace(bad)}else if(!r.code)look()}
+  else{const k=order.indexOf(faceIdx()),done=order.some(i=>full(i,s)&&!b.was[i]);if(done&&full(faceIdx(),s))showFace(order.slice(k+1).concat(order.slice(0,k)).find(i=>!full(i,s)))}
+  ui()}
+function showFace(i){S.face[S.id]=i;spotAt=-1;if(scan)scan.still=null;look(front(P.faces[i].n));ui()}
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b)showFace(+b.dataset.f)};
+for(const k of['palL','palR'])$(k).onclick=e=>{const b=e.target.closest('button');if(b){S.paint=+b.dataset.c;ui()}};
+$('center').onclick=()=>{centerEdit=!centerEdit;note=centerEdit?'選好顏色再點中心格，兩面的中心色會對調。改完再按一次「改中心色」。':'';ui()};
+// 進入填色畫面：自己填過的保留顏色，範例則從空白開始
+$('recolor').onclick=()=>{finish();const t=mine();if(t.own){edit(t.base,'顏色都還在，直接點要改的格子就好。');look()}else blank()};
+function blank(){photos[S.id]={};finish();const t=mine();edit(t.base.map((c,i)=>fixed(i)?c:-1),'',true);showFace(first())}
+// 鍵盤：方向鍵移動、空白鍵填色、數字鍵選色
+cv.addEventListener('keydown',e=>{if(!filling()||busy||scan)return;const f=P.faces[faceIdx()],d={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
+  if(/^[1-9]$/.test(e.key)&&+e.key<=col().length)S.paint=+e.key-1;
+  else if(d){const a=P.cells[spotAt]||P.cells[f.cells[0]];let b=-1,m=1e9;if(spotAt<0)b=f.cells[0];else for(const i of f.cells){const x=P.cells[i].x-a.x,y=P.cells[i].y-a.y,p=x*d[0]+y*d[1],o=Math.abs(x*d[1]-y*d[0]);if(p>1e-6&&p+2*o<m){m=p+2*o;b=i}}if(b>=0)spotAt=b}
+  else if((e.key===' '||e.key==='Enter')&&spotAt>=0){begin1();dab(spotAt);endStroke()}else return;
+  e.preventDefault();e.stopPropagation();ui()});
+for(const t of['focus','blur'])cv.addEventListener(t,()=>dirty=true);
+$('clear').onclick=blank;
+$('reset').onclick=()=>{finish();edit(plain(),'',false);look()};
+$('rand').onclick=()=>{finish();edit(E.run(P,plain(),E.scramble(P)),'已隨機打亂，按「開始求解」看解法。',false);look();toStage()};
+$('undo').onclick=()=>{finish();stopPlay();cancel();const h=hist[S.id];if(!h?.length)return;S.tracks[S.id]=JSON.parse(h.pop());note='';autoView();ui()};
+$('solve').onclick=solve;
+document.querySelector('.turns').onclick=e=>{const b=e.target.closest('button');if(!b)return;finish();const m=E.parse(P,b.dataset.m)[0],s=cur();edit(s);look();const t=mine();turn(m,()=>{t.base=E.apply(P,s,m);ui()})};
+$('formula').oninput=e=>{S.text=e.target.value;store()};
+$('ff').onsubmit=e=>{e.preventDefault();finish();const ms=E.parse(P,S.text);if(!ms||!ms.length){note='看不懂這段公式。每一步用空白隔開，例如「'+$('formula').placeholder.slice(3)+'」。可用的記號請看「教學」。';S.formBad=1;ui();S.formBad=0;return}
+  edit(E.run(P,cur(),ms),`已套用 ${ms.length} 步公式。`)};
+addEventListener('keydown',e=>{if(e.target.matches('input')||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==='ArrowRight'){e.preventDefault();$('next').click()}else if(e.key==='ArrowLeft'){e.preventDefault();$('prev').click()}
+  else if(scan&&e.key===' '&&!e.target.closest('button,summary')){e.preventDefault();$('shoot').click()}
+  else if(e.key===' '&&!e.target.closest('button,summary')){e.preventDefault();if(!$('play').disabled)$('play').click()}});
+
+// ---- 教學 ----
+// 示範用的完成狀態：方塊類把黃色放上面、白色放下面，和文字說明一致
+const demoBase=()=>P.kind==='cube'||P.kind==='skewb'?P.solved.map(f=>[3,4,2,0,1,5][f]):P.solved.slice();
+function setDemo(text,label,mark){const sol=E.parse(P,text),b=demoBase();demo={base:mark?b:E.run(P,b,[...sol].reverse().map(m=>E.invert(P,m))),sol,parts:[],pos:0,text,label}}
+const algBtn=(t,d,m)=>`<button class="alg" data-t="${t}" data-d="${d}"${m?' data-mark="1"':''}><svg viewBox="0 0 20 20"><path d="${PLAYI}"/></svg><b>${t}</b><span>${d}</span></button>`;
+function drawLesson(){const L=LESSONS[S.id];$('lesson').innerHTML=`<h2>${NAMES[S.id]}怎麼解</h2><p>${L.about}</p>
+  <div class="facts">${L.parts.map(([n,c])=>`<div><b>${c}</b><span>${n}</span></div>`).join('')}</div>
+  <h3>先認識記號</h3><p>點一下就會在立體方塊上示範。順時針、逆時針都是正對那一面看的方向。</p><div class="marks">${L.marks.map(([t,d])=>algBtn(t,d,1)).join('')}</div>
+  <h2>步驟</h2><ol>${L.steps.map(([t,p,a],i)=>`<li><h3>${i+1}. ${t}</h3><p>${p}</p>${a.length?`<div class="algs">${a.map(([x,d])=>algBtn(x,d)).join('')}</div>`:''}</li>`).join('')}</ol>
+  <p>教學是給人記的方法。「求解」用的是電腦搜尋，步數通常更少，但不需要記。</p>`}
+$('lesson').onclick=e=>{const b=e.target.closest('.alg');if(!b)return;finish();stopPlay();setDemo(b.dataset.t,b.dataset.d,b.dataset.mark);look();toStage();ui();start()};
+function tab(t){closeScan();finish();stopPlay();S.tab=t;if(t==='learn'&&(!demo||demo.id!==S.id)){const s=LESSONS[S.id].steps.find(s=>s[2].length)[2][0];setDemo(s[0],s[1]);demo.id=S.id;drawLesson()}look();ui()}
+$('t-solve').onclick=()=>tab('solve');$('t-learn').onclick=()=>tab('learn');
+document.querySelector('.tabs').onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();tab(S.tab==='solve'?'learn':'solve');$('t-'+S.tab).focus()}};
+
+// ---- 選擇魔方 ----
+function icon(id){const Q=E.puzzle(id),C=COLORS[Q.kind],cy=Math.cos(HOME[0]),sy=Math.sin(HOME[0]),cp=Math.cos(HOME[1]),sp=Math.sin(HOME[1]),pr=v=>{const x=v[0]*cy+v[2]*sy,z=-v[0]*sy+v[2]*cy;return[x,v[1]*cp-z*sp,v[1]*sp+z*cp]};shape(Q);
+  const fs=Q.faces.filter(f=>pr(f.n)[2]>.05),all=fs.flatMap(f=>f.poly.map(pr)),x=all.map(p=>p[0]),y=all.map(p=>-p[1]),l=Math.min(...x),t=Math.min(...y),w=Math.max(...x)-l,h=Math.max(...y)-t,m=Math.max(w,h)*1.06;
+  return`<svg viewBox="${l-(m-w)/2} ${t-(m-h)/2} ${m} ${m}" aria-hidden="true">${fs.map(f=>`<polygon points="${svgPts(f.poly.map(pr))}" fill="#141414" stroke="#141414" stroke-width="${m*.03}" stroke-linejoin="round"/>`+f.cells.map(i=>`<polygon points="${svgPts(Q.cells[i].in.map(([a,b])=>pr(add(add(f.mid,f.right,a),f.up,b))))}" fill="${C[f.cells&&Q.cells[i].f][1]}"/>`).join('')).join('')}</svg>`}
+function select(id,first){closeScan();finish();stopPlay();cancel();S.id=id;P=E.puzzle(id);shape(P);note='';S.paint=Math.min(S.paint,col().length-1);demo=null;centerEdit=false;spotAt=-1;let isNew=false;
+  if(!S.tracks[id]){S.tracks[id]=fresh(E.run(P,P.solved.slice(),E.scramble(P)));isNew=true;note='這是隨機打亂的範例。按「開始求解」看解法，或按「清空重填」輸入你手上的魔方。'}
+  const C=col(),h=Math.ceil(C.length/2),sw=(c,i)=>`<button data-c="${i}" class="${c[2]?'lt':''}" style="background:${c[1]}"><b></b><span>${c[0]}</span></button>`;$('palL').innerHTML=C.slice(0,h).map((c,i)=>sw(c,i)).join('');$('palR').innerHTML=C.slice(h).map((c,i)=>sw(c,i+h)).join('');for(const k of['palL','palR'])$(k).classList.toggle('many',C.length>6);
+  $('nav').style.gridTemplateColumns=`repeat(${Math.min(6,P.faces.length)},minmax(0,1fr))`;
+  $('nav').innerHTML=ORDER[P.kind].map(n=>{const i=P.faces.findIndex(f=>f.name===n),f=P.faces[i],{q,box,d}=faceBox(f);return`<button data-f="${i}"><svg viewBox="${box}" aria-hidden="true"><polygon points="${svgPts(q)}" fill="#141414" stroke="#141414" stroke-width="${d*2}" stroke-linejoin="round"/>${f.cells.map(c=>`<polygon data-n="${c}" points="${svgPts(P.cells[c].in)}"/>`).join('')}</svg>${FN[f.name].replace('面','')}</button>`}).join('');
+  const o=P.axes[0].order,base=P.kind==='cube'?[...'URFDLB'].flatMap(f=>[f,f+"'"]).concat(P.N>3?[...'URFDLB'].flatMap(f=>['2'+f,'2'+f+"'"]):[],P.N>5?[...'URFDLB'].flatMap(f=>['3'+f,'3'+f+"'"]):[]):P.axes.flatMap(a=>[a.name,a.name+"'"]).concat(P.kind==='pyra'?P.axes.flatMap(a=>[a.name.toLowerCase(),a.name.toLowerCase()+"'"]):[]);void o;
+  document.querySelector('.turns').innerHTML=base.map(t=>`<button data-m="${t}" aria-label="${words(E.parse(P,t)[0])[0]}">${t}</button>`).join('');
+  $('formula').placeholder='例如 '+(P.N>3?"R Uw' 2R2":P.kind==='mega'?"R U2' BL":P.kind==='pyra'?"R U' l":P.kind==='skewb'?"F L' U'":"R U R' U'");
+  $('center').hidden=!(P.kind==='mega'||P.N%2);$('title').textContent=`解你手上的${NAMES[id]}`;
+  $('slow').textContent=P.kind==='cube'&&P.N>5?`${NAMES[id]}計算量大，電腦約需 ${P.N===6?'五到十':'十到二十'}秒，手機會更久。`:'';
+  $('pick').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));
+  if(S.tab==='learn')tab('learn');else{look();ui()}
+  if(S.tab==='solve'&&mine().own&&!mine().sol.length&&mine().base.includes(-1))showFace(faceIdx());
+  if(isNew&&!first&&['2','3','pyra','skewb'].includes(id)||first&&isNew)solve()}
+$('pick').innerHTML=PUZZLES.map(function(p){let pic='';try{pic=icon(p[0])}catch(e){oops('圖示 '+p[0],e)}return'<button data-id="'+p[0]+'">'+pic+p[1]+'</button>'}).join('');
+$('pick').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.id!==S.id)select(b.dataset.id)};
+
+// ---- 畫面更新 ----
+const list=a=>a.map(i=>col()[i][0]+'色').join('、');
+const WHY={piece:()=>'打叉的格子拼成了不存在的方塊，例如同一塊上有兩個相同或相對的顏色，或顏色順序相反。請對照實物修正。',dup:()=>'打叉的兩塊顏色完全相同，但每一塊只會有一個，請檢查其中一塊。',
+  count:r=>`${list(r.count.map((c,i)=>c>r.per?i:-1).filter(i=>i>=0))}超過 ${r.per} 格了，請檢查。`,scheme:()=>'角塊的顏色組合對不起來，請逐面再核對一次。',
+  center:()=>'中心塊的顏色分布不對：同一圈位置的每種顏色都要剛好四個，請再核對中間的格子。',
+  twist:()=>'有一個角塊的方向不對。請檢查角塊三個顏色有沒有填錯位置；如果和實物一樣，代表那個角塊被硬扭過，要先扭回來才解得開。',
+  flip:()=>'有一個邊塊翻面了。請檢查邊塊兩個顏色有沒有填反；如果和實物一樣，代表方塊被拆開後裝錯，要重新組裝。',
+  swap:()=>'有兩塊的位置互換了。請檢查有沒有填錯；如果和實物一樣，代表方塊被拆開後裝錯，要重新組裝。',
+  unreachable:()=>'每一塊都存在，但這個排列轉不出來，通常是某一塊的顏色填錯了方向。請再核對；如果和實物一樣，代表曾被拆開或硬扭過。'};
+let drawn='';
+// 只更新示範區（播放時每一步呼叫）
+function step(){const t=track(),n=t.sol.length,learn=S.tab==='learn',m=t.sol[t.pos],C=col(),fill=filling();
+  document.querySelector('.stage').classList.toggle('fill',fill);document.querySelector('.stage').classList.toggle('scan',!!scan);document.querySelector('.stage').classList.toggle('still',!!scan&&!scan.live);cv.tabIndex=fill?0:-1;
+  let part=0,from=0,sum=0;const ps=t.parts.length?t.parts:[['',n]];for(let i=0;i<ps.length;i++){if(t.pos>=sum){part=i;from=sum}sum+=ps[i][1]}
+  const key=[S.id,learn,n,part,from,t.sol.length&&t.text,jobId].join();
+  if(key!==drawn){drawn=key;let a=0;$('parts').innerHTML=ps.length>1?ps.map(([x,c],i)=>{const b=`<button data-i="${a}" class="${i<part?'done':''}"${i===part?' aria-current="step"':''}>${x} ${c}</button>`;a+=c;return b}).join(''):'';
+    $('steps').innerHTML=t.sol.slice(from,from+ps[part][1]).map((x,i)=>`<li><button data-i="${from+i}" aria-label="第 ${from+i+1} 步 ${E.name(P,x)}">${E.name(P,x)}</button></li>`).join('')}
+  $('steps').querySelectorAll('button').forEach(b=>{const i=+b.dataset.i;b.className=i<t.pos?'done':'';if(i===t.pos){b.setAttribute('aria-current','step');const box=$('steps'),y=b.offsetTop;if(y<box.scrollTop||y+44>box.scrollTop+box.clientHeight)box.scrollTop=y-4}else b.removeAttribute('aria-current')});
+  const w=m?words(m):null;$('glyph').textContent=m?E.name(P,m):'';
+  $('say').textContent=w?w[0]:busy?'求解中':n?(learn?'示範結束':'完成！'):'等待求解';
+  $('sub').textContent=w?w[1]+(ps.length>1?`。階段：${ps[part][0]}`:''):busy?busy.note:n?(learn?demo.label:`總共 ${n} 步`):'填好顏色後按「求解」';
+  $('count').textContent=m?`第 ${t.pos+1} 步，共 ${n} 步`:'';
+  const f=P.faces[faceIdx()],side=f.name==='U'?'後面那一側在上方':f.name==='D'?'前面那一側在上方':'上面那一側在上方';cv.setAttribute('aria-label',fill?(spotAt>=0?`第 ${f.cells.indexOf(spotAt)+1} 格，${(C[at(t)[spotAt]]||BLANK)[0]}`:`填色：${FN[f.name]}。方向鍵移動，空白鍵填色，數字鍵選色`):'立體魔方，可拖曳旋轉視角');
+  $('hold').textContent=scan?(scan.live?'鏡頭開啟中':'拍照填色')+`：${FN[f.name]}`:fill?(t.base.includes(-1)?`正在填${FN[f.name]}（${side}）`:'點格子可以修改顏色'):learn?`示範：${demo.label}`:P.kind==='pyra'?'一面平放當底，另一面正對自己':fixed(P.faces[0].cells[(P.faces[0].cells.length-1)/2])||P.kind==='mega'?`${C[plain(t.base)[P.faces[0].cells[0]]]?.[0]??''}色中心朝上，${C[plain(t.base)[P.faces.find(f=>f.name==='F').cells[0]]]?.[0]??''}色中心正對自己${t.pos&&t.pos<n?'（全程不換拿法）':''}`:'填色時怎麼拿，轉的時候就怎麼拿';
+  $('play').disabled=$('copy').disabled=!n;$('first').disabled=$('prev').disabled=!t.pos;$('next').disabled=$('last').disabled=t.pos>=n;
+  $('ptext').textContent=playing?'暫停':n&&t.pos>=n?'重播':'播放';$('picon').setAttribute('d',playing?'M4 3h4v14H4zM12 3h4v14h-4z':PLAYI);
+  document.querySelectorAll('.speed button').forEach((b,i)=>b.setAttribute('aria-pressed',i===S.speed));
+  $('recolor').hidden=learn||fill;$('info').textContent=!learn&&!fill?note:'';dirty=true;if(fill)fillUI();if(!playing)store()}
+// 填色畫面：兩側剩餘數量、各面縮圖、填滿後的檢查結果
+function fillUI(){const s=cur(),r=E.inspect(P,s),C=col(),fi=faceIdx(),blanks=r.blank>0,fault=!blanks&&!!r.code;wrong=new Set(fault?r.cells:[]);
+  $('nav').querySelectorAll('button').forEach(b=>{const i=+b.dataset.f;b.setAttribute('aria-pressed',i===fi);b.className=P.faces[i].cells.some(c=>wrong.has(c))?'bad':''});
+  $('nav').querySelectorAll('[data-n]').forEach(e=>e.setAttribute('fill',(C[s[+e.dataset.n]]||BLANK)[1]));
+  document.querySelectorAll('.pal button').forEach(b=>{const c=+b.dataset.c,left=r.per-r.count[c];b.setAttribute('aria-pressed',c===S.paint);b.firstChild.textContent=left>=0?left:'+'+-left;b.classList.toggle('zero',!left);b.setAttribute('aria-label',`${C[c][0]}色，${left>=0?'還剩 '+left:'多了 '+-left} 格`)});
+  $('solve').disabled=!busy&&!!r.code;$('solve').textContent=busy?'停止求解':'開始求解';$('undo').disabled=!hist[S.id]?.length;$('center').setAttribute('aria-pressed',centerEdit);
+  const done=!r.code&&P.faces.every(f=>f.cells.every(c=>s[c]===s[f.cells[0]]));
+  if(scan)scanUI();
+  $('scan').textContent=camOK?'用鏡頭填色':'拍照填色';$('scan').disabled=!!busy;
+  $('msg').textContent=scan?scanText():busy?`${busy.note}…已經 ${Math.round((Date.now()-busy.t0)/1000)} 秒`:fault?'檢查發現問題：'+WHY[r.code](r):note?note:blanks?(r.blank===P.n-P.cells.filter((_,i)=>fixed(i)).length?'選一個顏色，再點立體方塊上的格子，按住可以連續塗。':`還有 ${r.blank} 格沒填，填滿後會自動檢查。`):done?'這是完成狀態。按「清空重填」輸入你手上的魔方，或隨機打亂。':'檢查完成，顏色沒有問題，可以開始求解。';
+  $('msg').className=scan?'':!busy&&fault||S.formBad?'err':!busy&&!blanks&&!done&&!note?'good':''}
+function ui(){const learn=S.tab==='learn';$('solver-box').hidden=learn;$('lesson').hidden=!learn;for(const t of['solve','learn']){$('t-'+t).setAttribute('aria-selected',S.tab===t);$('t-'+t).tabIndex=S.tab===t?0:-1}
+  step();if(learn)$('lesson').querySelectorAll('.alg').forEach(b=>b.setAttribute('aria-pressed',!!demo&&b.dataset.t===demo.text&&b.dataset.d===demo.label))}
+
+// ---- 鏡頭填色 ----
+// 每面拍下後先用即時辨色填入；全部拍完再整體校正。photos 記住每格拍到的顏色，手動改過的格子會移除
+const V=colorEngine(),photos={},shots=()=>photos[S.id]??={},fingers=new Map(),cam=$('cam'),probe=document.createElement('canvas'),pg=probe.getContext('2d');
+let camOK=!!navigator.mediaDevices?.getUserMedia,camMsg='';
+// 辨色用的標準色取常見貼紙的平均，和畫面上的顯示色略有不同
+const REAL=['#f1f1ee','#c21f30','#1fa04c','#f3da22','#f27029','#1c58b4'],refsOf=()=>col().map(c=>rgb(REAL[SIX.indexOf(c)]&&P.kind!=='mega'?REAL[SIX.indexOf(c)]:c[1])),scanOrder=()=>P.kind==='cube'||P.kind==='skewb'?['F','R','B','L','U','D']:ORDER[P.kind];
+const known=i=>fixed(i)?cur()[i]:-1;
+// 哪一側朝上（或朝下）：找正上方或正下方的鄰面
+function sideOf(f){let up=null,down=null;f.poly.forEach((p,i)=>{const m=add(p,add(f.poly[(i+1)%f.poly.length],p,-1),.5),d=unit(add(m,f.mid,-1)),g=P.faces.findIndex(x=>x!==f&&dot(x.n,m)>.999);if(dot(d,f.up)>.99)up=g;if(dot(d,f.up)<-.99)down=g});return up!==null?[up,'朝上']:[down,'朝下']}
+const centerOf=i=>{const c=P.faces[i].cells.find(fixed);return c===undefined?-1:cur()[c]};
+const sayFace=i=>{const c=centerOf(i);return c>=0?`${col()[c][0]}色中心`:FN[P.faces[i].name]};
+function scanText(){const i=faceIdx(),[g,way]=sideOf(P.faces[i]);if(scan.wait)return'正在開啟鏡頭，如果跳出通知請按「允許」。允許後如果畫面重新整理，再按一次「用鏡頭填色」。沒有跳出通知的話，請按「改用拍照」。';
+  const aim=centerOf(i)>=0?`把「${sayFace(i)}」那一面對準框線，「${sayFace(g)}」那一側${way}。`:`把${FN[P.faces[i].name]}對準框線，${FN[P.faces[g].name]}那一側${way}。`;
+  return camMsg+(scan.live?aim+'小色塊和實物一樣時，按「拍下這一面」。':scan.still?'拖曳照片、用兩指或下方滑桿放大，讓格子對準框線，再按「填入這一面」。':aim+'按「拍照」拍下這一面。')}
+function scanUI(){const ready=scan.live||scan.still;$('shoot').textContent=scan.wait?'改用拍照':scan.live?'拍下這一面':scan.still?'填入這一面':'拍照';$('retake').hidden=scan.live||!scan.still;$('swap').hidden=!scan.live||scan.list.length<2;$('unscan').textContent=scan.live||scan.wait?'關閉鏡頭':'結束拍照';$('zoomer').hidden=!ready;$('zoom').value=scan.zoom}
+// 從已拍的面學習這顆方塊在目前燈光下的實際顏色
+function learn(){const items=[...P.ident].filter(i=>shots()[i]);if(!scan||items.length<P.faces[0].cells.length||items.length>160&&scan.learned)return;const r=V.settle(items.map(i=>shots()[i].slice(0,3)),refsOf(),items.map(known),items.map(i=>shots()[i][3]),P.faces.map(()=>P.n/P.faces.length),1);scan.learned=r&&r.base}
+function stopCam(){if(scan?.stream)scan.stream.getTracks().forEach(t=>t.stop());if(scan)scan.stream=null;cam.srcObject=null}
+function closeScan(){if(!scan)return;stopCam();scan=null;fingers.clear();camMsg='';cv.style.cursor='';dirty=true}
+async function openCam(deviceId){
+  const me=scan,turnNo=me.turn=(me.turn||0)+1;stopCam();me.wait=true;ui();
+  setTimeout(()=>{if(scan===me&&me.wait&&me.turn===turnNo)usePhoto('等了 8 秒，鏡頭沒有回應，')},8000);
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{...(deviceId?{deviceId:{exact:deviceId}}:{facingMode:{ideal:'environment'}}),width:{ideal:1280},height:{ideal:960}}});
+    if(scan!==me||!me.wait||me.turn!==turnNo){st.getTracks().forEach(t=>t.stop());return}
+    me.stream=st;me.live=true;me.wait=false;cam.srcObject=st;const p=cam.play();if(p)p.catch(()=>{});
+    const t=st.getVideoTracks()[0],q=t.getSettings?.()||{};me.id=q.deviceId||deviceId||'';me.mirror=q.facingMode?q.facingMode==='user':!/back|rear|environment|後/i.test(t.label||'');
+    t.onended=()=>{if(scan===me){closeScan();note='鏡頭已中斷，按「用鏡頭填色」可以再開啟。';ui()}};
+    try{me.list=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.deviceId)}catch{me.list=[]}
+    if(scan===me)ui()}
+  catch(e){if(scan!==me||!me.wait||me.turn!==turnNo)return;const n=e&&e.name||'';
+    usePhoto(n==='NotFoundError'?'找不到鏡頭，':n==='NotAllowedError'?'這個網頁沒有取得鏡頭權限，':n==='NotReadableError'?'鏡頭正被其他程式使用，':'鏡頭打不開（'+(n||e)+'），')}}
+// 改用拍照；之後鏡頭才回應的話會直接關掉，不會偷偷開著
+function usePhoto(why){if(!scan)return;stopCam();scan.wait=scan.live=false;camOK=false;camMsg=why?why+'改用拍照。':'';ui()}
+$('scan').onclick=()=>{if(busy)return;finish();stopPlay();const t=mine();
+  if(!t.own||!t.base.includes(-1)){photos[S.id]={};edit(t.base.map((c,i)=>fixed(i)?c:-1),'',true)}
+  scan={live:false,still:null,list:[],zoom:1,dx:0,dy:0,mirror:false,last:0,seen:null,learned:null};camMsg='';learn();const o=scanOrder().map(n=>P.faces.findIndex(f=>f.name===n));showFace(o.find(i=>!full(i))??o[0]);
+  if(camOK)openCam();else ui();toStage()};
+$('unscan').onclick=()=>{const retry=!scan.live;closeScan();if(retry)camOK=!!navigator.mediaDevices?.getUserMedia;note='';look(front(P.faces[faceIdx()].n));ui()};
+$('swap').onclick=()=>{const l=scan.list,k=l.findIndex(d=>d.deviceId===scan.id);openCam(l[(k+1)%l.length].deviceId)};
+$('zoom').oninput=e=>{scan.zoom=+e.target.value};
+$('retake').onclick=()=>$('shot').click();
+$('shot').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f||!scan)return;const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{if(!scan)return;
+    // 先縮小照片，避免舊平板記憶體不足
+    const k=Math.min(1,1400/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+    Object.assign(scan,{still:c,zoom:1,dx:0,dy:0,last:0});camMsg='';ui()};im.onerror=()=>{URL.revokeObjectURL(u);camMsg='這張照片打不開，請再拍一次。';if(scan)ui()};im.src=u};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&scan?.live){closeScan();note='離開畫面時已關閉鏡頭，按「用鏡頭填色」繼續。';ui()}});
+function scanDown(e){cv.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.clientX,e.clientY])}
+function scanMove(e){const a=fingers.get(e.pointerId);if(!a||!scan.still)return;const b=[e.clientX,e.clientY];
+  if(fingers.size===1){scan.dx+=b[0]-a[0];scan.dy+=b[1]-a[1]}
+  else{const o=[...fingers].find(([k])=>k!==e.pointerId)[1],k=Math.hypot(b[0]-o[0],b[1]-o[1])/Math.max(20,Math.hypot(a[0]-o[0],a[1]-o[1]));scan.zoom=Math.max(1,Math.min(3,scan.zoom*k));$('zoom').value=scan.zoom}
+  fingers.set(e.pointerId,b);scan.last=0}
+// 框線：把目前這一面的形狀放在畫面正中央
+function frameOf(f){const q=f.cells.flatMap(i=>P.cells[i].flat),x=q.map(p=>p[0]),y=q.map(p=>p[1]),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y),k=Math.min(W/(x1-x0),H/(y1-y0))*.8;return([a,b])=>[W/2+(a-(x0+x1)/2)*k,H/2-(b-(y0+y1)/2)*k]}
+function picture(c,r){const im=scan.live?cam:scan.still,w=scan.live?cam.videoWidth:im?.width,h=scan.live?cam.videoHeight:im?.height;if(!im||!w||!h||scan.live&&cam.readyState<2)return false;
+  const k=Math.max(W/w,H/h)*scan.zoom;if(!scan.live){const mx=(w*k)/2+W*.3,my=(h*k)/2+H*.3;scan.dx=Math.max(-mx,Math.min(mx,scan.dx));scan.dy=Math.max(-my,Math.min(my,scan.dy))}
+  c.setTransform(r,0,0,r,0,0);c.fillStyle='#111';c.fillRect(0,0,W,H);c.drawImage(im,(W-w*k)/2+(scan.live?0:scan.dx),(H-h*k)/2+(scan.live?0:scan.dy),w*k,h*k);return true}
+// 取每格中央一半範圍的顏色，去掉最亮與最暗的四分之一（反光、陰影）
+function sample(){const r=Math.min(1,420/Math.min(W,H));probe.width=Math.round(W*r);probe.height=Math.round(H*r);if(!picture(pg,r))return null;
+  let d;try{d=pg.getImageData(0,0,probe.width,probe.height)}catch{return null}
+  const f=P.faces[faceIdx()],to=frameOf(f);return f.cells.map(i=>{const c=P.cells[i],p=c.in.map(([x,y])=>to([c.x+(x-c.x)*.55,c.y+(y-c.y)*.55]).map(v=>v*r)),xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),px=[],st=Math.max(1,Math.sqrt((x1-x0)*(y1-y0)/220));
+    for(let y=y0;y<=y1;y+=st)for(let x=x0;x<=x1;x+=st){if(!inside(p,x,y))continue;const X=Math.round(x),Y=Math.round(y);if(X<0||Y<0||X>=d.width||Y>=d.height)continue;const o=(Y*d.width+X)*4;px.push([d.data[o],d.data[o+1],d.data[o+2]])}
+    if(!px.length)return[128,128,128];px.sort((a,b)=>a[0]*.3+a[1]*.59+a[2]*.11-b[0]*.3-b[1]*.59-b[2]*.11);const q=px.slice(Math.floor(px.length*.25),Math.max(1,Math.ceil(px.length*.75)));return[0,1,2].map(k=>q.reduce((a,c)=>a+c[k],0)/q.length)})}
+function drawScan(now){const f=P.faces[faceIdx()],to=frameOf(f),r=cv.width/W,flip=scan.live&&scan.mirror,mx=p=>flip?[W-p[0],p[1]]:p;
+  g.save();const ok=picture(g,r);if(!ok){g.setTransform(r,0,0,r,0,0);g.fillStyle='#111';g.fillRect(0,0,W,H)}
+  else if(flip){g.setTransform(-r,0,0,r,W*r,0);const w=cam.videoWidth,h=cam.videoHeight,k=Math.max(W/w,H/h)*scan.zoom;g.drawImage(cam,(W-w*k)/2,(H-h*k)/2,w*k,h*k)}
+  g.setTransform(r,0,0,r,0,0);g.lineJoin='round';const path=p=>{p.forEach((q,i)=>{const z=mx(to(q));i?g.lineTo(...z):g.moveTo(...z)});g.closePath()},out=f.poly.map(q=>{const v=add(q,f.mid,-1);return[dot(v,f.right),dot(v,f.up)]});
+  g.beginPath();g.rect(0,0,W,H);path(out);g.fillStyle='rgba(0,0,0,.5)';g.fill('evenodd');
+  for(const[c,w]of[['rgba(0,0,0,.75)',5],['#fff',2]]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();f.cells.forEach(i=>path(P.cells[i].flat));g.stroke()}
+  // 有固定中心時，在外框旁畫出鄰面的中心色，方便確認方向
+  out.forEach((p,i)=>{const q=out[(i+1)%out.length],m=add(add(add(f.mid,f.right,(p[0]+q[0])/2),f.up,(p[1]+q[1])/2),[0,0,0]),n=P.faces.findIndex(x=>x!==f&&dot(x.n,m)>.999),c=n<0?-1:centerOf(n);if(c<0)return;const e=t=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t].map(v=>v*1.07),a=mx(to(e(.3))),b=mx(to(e(.7)));
+    for(const[k,w]of[['#111',14],[col()[c][1],10]]){g.strokeStyle=k;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke()}});
+  if(ok&&now-scan.last>160){scan.last=now;const c=sample();scan.seen=c&&V.quick(c,refsOf(),f.cells.map(known),scan.learned)}
+  if(ok&&scan.seen?.length===f.cells.length)f.cells.forEach((i,k)=>{const c=P.cells[i],p=c.in.map(([x,y])=>[c.x+(x-c.x)*.36,c.y+(y-c.y)*.36]);g.beginPath();path(p);g.fillStyle=col()[scan.seen[k]][1];g.fill();g.strokeStyle=col()[scan.seen[k]][2]?'#fff':'#111';g.lineWidth=2;g.stroke()});
+  if(scan.flash&&now<scan.flash){g.fillStyle=`rgba(255,255,255,${(scan.flash-now)/260})`;g.fillRect(0,0,W,H)}
+  g.restore()}
+$('shoot').onclick=()=>{if(!scan)return;if(scan.wait)usePhoto('');if(!scan.live&&!scan.still){$('shot').click();return}
+  const i=faceIdx(),f=P.faces[i],c=sample();if(!c){camMsg='畫面還沒準備好，請稍等一下再按。';ui();return}camMsg='';
+  const q=V.quick(c,refsOf(),f.cells.map(known),scan.learned),s=[...cur()],id=Date.now();f.cells.forEach((x,k)=>{shots()[x]=[...c[k],id];if(!fixed(x))s[x]=q[k]});scan.flash=performance.now()+200;scan.still=null;
+  edit(s,'',true);const o=scanOrder().map(n=>P.faces.findIndex(f=>f.name===n)),k=o.indexOf(i),n=o.slice(k+1).concat(o.slice(0,k)).find(j=>!full(j));
+  if(n!==undefined){learn();showFace(n);return}closeScan();calibrate()};
+// 整體校正：顏色數量固定、每一塊都要合理；必要時把拍歪方向的面轉正
+const spins=()=>P.faces.map(f=>{const n=f.poly.length;return Array.from({length:n},(_,r)=>f.cells.map(i=>{const c=P.cells[i],a=2*Math.PI*r/n,x=c.x*Math.cos(a)-c.y*Math.sin(a),y=c.x*Math.sin(a)+c.y*Math.cos(a);return[f.cells.reduce((b,j)=>Math.hypot(P.cells[j].x-x,P.cells[j].y-y)<Math.hypot(P.cells[b].x-x,P.cells[b].y-y)?j:b),i]}))});
+function calibrate(){const s=[...cur()],per=P.n/P.faces.length,caps=P.faces.map(()=>per),items=[];s.forEach((c,i)=>{if(shots()[i])items.push(i);else if(c>=0)caps[c]--});
+  const right=o=>!E.inspect(P,o).code;let turned=[];
+  if(items.length&&caps.every(c=>c>=0)){const r=V.settle(items.map(i=>shots()[i].slice(0,3)),refsOf(),items.map(known),items.map(i=>shots()[i][3]),caps);
+    if(r){items.forEach((i,k)=>s[i]=r.colors[k]);const all=items.length===P.n,cost=[];items.forEach((i,k)=>cost[i]=r.cost[k]);
+      if(all&&!right(s)){const x=V.repair(s,cost,right,spins(),1500);if(x){x.colors.forEach((c,i)=>s[i]=c);turned=x.turned}}}}
+  S.tracks[S.id]={...fresh(s),own:true};const e=E.inspect(P,s);note=turned.length?`全部填好了，並自動轉正 ${turned.map(i=>FN[P.faces[i].name]).join('、')}。請對照實物看一眼，沒問題就可以求解。`:e.code?'':`全部填好了，檢查也通過。請對照實物看一眼${P.kind==='pyra'?'':P.kind==='mega'?'，特別是相近的顏色':'，特別是紅色和橘色'}，沒問題就可以求解。`;
+  if(e.cells.length)showFace(P.faces.findIndex(f=>f.cells.some(c=>e.cells.includes(c))));else look();ui()}
+
+// ---- 啟動：還原上次內容 ----
+function begin(d){let o=d;if(!o?.tracks)try{o=JSON.parse(localStorage.getItem('cube-lab-v1'))}catch{}
+  if(o?.tracks&&NAMES[o.id]){const okMove=(Q,m)=>m&&Q.axes[m.a]&&m.lo>=0&&m.lo<=m.hi&&m.hi<=Q.axes[m.a].cuts.length&&m.k>0&&m.k<Q.axes[m.a].order,tr={};
+    for(const id in o.tracks)if(NAMES[id]){const Q=E.puzzle(id),t=o.tracks[id],n=Q.faces.length;if(Array.isArray(t.base)&&t.base.length===Q.n&&t.base.every(c=>Number.isInteger(c)&&c>=-1&&c<n)&&Array.isArray(t.sol)&&t.sol.every(m=>okMove(Q,m))){const parts=Array.isArray(t.parts)&&t.parts.reduce((a,p)=>a+p[1],0)===t.sol.length?t.parts.map(p=>[String(p[0]).replace(/[<>&"]/g,''),p[1]]):[];tr[id]={base:t.base,sol:t.sol,parts,pos:Math.max(0,Math.min(t.sol.length,t.pos|0)),own:!!t.own}}}
+    S={...S,id:o.id,tab:o.tab==='learn'?'learn':'solve',paint:Math.max(0,o.paint|0),speed:SPEED[o.speed]?o.speed:1,face:o.face&&typeof o.face==='object'?o.face:{},tracks:tr,text:String(o.text||'')};
+    for(const id in S.face)if(!NAMES[id]||!E.puzzle(id).faces[S.face[id]])delete S.face[id]}
+  $('formula').value=S.text;boot();select(S.id,true);ro.observe(cv);requestAnimationFrame(frame)}
+// 執行環境有時不回應（例如較舊的系統），最多等 1.5 秒就自行啟動，且只啟動一次
+let begun=false;const once=d=>{if(begun)return;begun=true;try{begin(d)}catch(e){oops('啟動',e)}};
+try{window.claude?.hot?.snapshot?.(()=>S);if(window.claude?.hot?.ready){window.claude.hot.ready(once);setTimeout(once,1500)}else once(window.claude?.hot?.data)}catch(e){if(begun)oops('啟動',e);else once()}
+})();
+</script>
+</body>
+</html>
