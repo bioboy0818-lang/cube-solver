@@ -43,7 +43,7 @@ main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);min-heigh
 .fillbar,.show{display:flex;flex-direction:column;gap:12px}
 .fill canvas{touch-action:none}
 #cam{position:absolute;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
-.scanrow,.scan .fillrow{display:none}.scan .scanrow{display:flex}
+.stage .scanrow,.stage.scan .fillrow{display:none}.stage.scan .scanrow{display:flex}
 .scan .cv{border-radius:12px;overflow:hidden;background:#111}
 .scan #hold::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:#d0021b;margin-inline-end:8px}
 .scan.still #hold::before{display:none}
